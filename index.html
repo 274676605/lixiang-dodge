@@ -1894,10 +1894,10 @@ function drawRoad3D(vw, vh){
   ctx.save();
   ctx.clip(road);
   const fro = THEME.fogRGB || '255,255,255';
-  const fogH = d0 * 0.55;
+  const fogH = d0 * 0.34;
   const fog = ctx.createLinearGradient(0, HZ + 1, 0, HZ + fogH);
   fog.addColorStop(0, THEME.grass1);
-  fog.addColorStop(0.42, 'rgba(' + fro + ',.50)');
+  fog.addColorStop(0.42, 'rgba(' + fro + ',.34)');
   fog.addColorStop(1, 'rgba(' + fro + ',0)');
   ctx.fillStyle = fog;
   ctx.fillRect(0, HZ, vw, fogH + 2);
@@ -2291,15 +2291,13 @@ function drawLiCar3D(cx, cy, w, h, car){
   c.ellipse(cx + w * 0.045, b - h * 0.035, bw * 0.90, h * 0.075, 0, 0, Math.PI * 2);
   c.fill();
 
-  // 后轮（左右各露一点，带轮辋高光）
+  // 后轮（几乎藏在车身里，只留一点暗边）
   for(const side of [-1, 1]){
-    const wx = cx + side * R * 1.012 - w * 0.040;
-    c.fillStyle = '#111820';
-    rr(c, wx, b - h * 0.245, w * 0.090, h * 0.235, w * 0.036); c.fill();
-    c.fillStyle = 'rgba(206,220,232,.62)';
-    rr(c, wx + w * 0.020, b - h * 0.200, w * 0.048, h * 0.115, w * 0.022); c.fill();
-    c.fillStyle = 'rgba(255,255,255,.22)';
-    rr(c, wx + w * 0.024, b - h * 0.238, w * 0.040, h * 0.018, w * 0.008); c.fill();
+    const wx = cx + side * R * 0.94 - w * 0.05;
+    c.fillStyle = '#141b23';
+    rr(c, wx, b - h * 0.235, w * 0.095, h * 0.225, w * 0.038); c.fill();
+    c.fillStyle = 'rgba(206,220,232,.50)';
+    rr(c, wx + w * 0.024, b - h * 0.195, w * 0.048, h * 0.110, w * 0.022); c.fill();
   }
 
   // 车身轮廓
