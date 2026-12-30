@@ -958,7 +958,7 @@ function startRun(two, car1, car2){
   S.elapsed = 0;
   S.speed = BASE_SPEED;
   S.nextId = 1;
-  S.spawnT = 0.55;
+  S.spawnT = 1.2;
   S.coinT = 1.1;
   S.shake = 0;
   S.flash = 0;
@@ -989,7 +989,7 @@ function spawnWave(){
   for(let i = 0; i < G.lanes; i++) lanes.push(i);
   // 留出至少 2 条空车道
   const maxCount = Math.max(1, G.lanes - 2);
-  const count = Math.min(maxCount, Math.random() < 0.35 ? 2 : 1);
+  const count = Math.min(maxCount, Math.random() < 0.16 ? 2 : 1);
   const chosen = [];
   for(let i = 0; i < count; i++){
     const k = Math.floor(Math.random() * lanes.length);
@@ -1058,9 +1058,9 @@ function update(dt){
   // 生成
   S.spawnT -= dt;
   if(S.spawnT <= 0){
-    spawnWave();
+    if(S.obstacles.length < Math.max(3, G.lanes - 1)) spawnWave();
     const prog = clamp((S.speed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED), 0, 1);
-    S.spawnT = rand(0.62, 1.02) - prog * 0.30;
+    S.spawnT = Math.max(0.78, rand(1.05, 1.55) - prog * 0.32);
   }
   S.coinT -= dt;
   if(S.coinT <= 0){ spawnCoin(); S.coinT = rand(0.85, 1.6); }
