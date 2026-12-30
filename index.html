@@ -10,9 +10,9 @@
 <style>
 :root{
   color-scheme: light dark;
-  --bg:#c9efd6; --text:#162033; --muted:#4d5a70;
+  --bg:#e6f6ec; --text:#162033; --muted:#4d5a70;
   --panel:rgba(255,255,255,.95); --panel-border:rgba(22,32,51,.13);
-  --chip-bg:rgba(255,255,255,.93); --chip-border:rgba(22,32,51,.13);
+  --chip-bg:rgba(255,255,255,.80); --chip-border:rgba(22,32,51,.10);
   --accent:#ff7a1a; --accent-text:#211306; --accent-hover:#ff8d3d; --accent-ink:#c2410c;
   --tag-bg:rgba(255,122,26,.15);
   --btn-bg:#eef3f8; --btn-hover:#e3ebf3; --btn-text:#162033; --btn-border:rgba(22,32,51,.16);
@@ -36,6 +36,35 @@
     --toast-bg:#f3f7ff; --toast-text:#111827;
     --coach-bg:rgba(243,247,255,.94); --coach-text:#111827;
   }
+}
+/* 网址里指定配色时，CSS 也强制跟随（?theme=light / ?theme=dark） */
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#e6f6ec; --text:#162033; --muted:#4d5a70;
+  --panel:rgba(255,255,255,.95); --panel-border:rgba(22,32,51,.13);
+  --chip-bg:rgba(255,255,255,.80); --chip-border:rgba(22,32,51,.10);
+  --accent:#ff7a1a; --accent-text:#211306; --accent-hover:#ff8d3d; --accent-ink:#c2410c;
+  --tag-bg:rgba(255,122,26,.15);
+  --btn-bg:#eef3f8; --btn-hover:#e3ebf3; --btn-text:#162033; --btn-border:rgba(22,32,51,.16);
+  --focus:#1a6dff; --heart:#ff4d6d; --heart-off:rgba(22,32,51,.16);
+  --scrim:rgba(236,245,238,.62); --scrim-strong:rgba(236,245,240,.9);
+  --modal-scrim:rgba(16,26,40,.46); --shadow:0 18px 50px rgba(25,40,60,.18);
+  --toast-bg:#172033; --toast-text:#fff;
+  --coach-bg:rgba(20,32,51,.9); --coach-text:#fff;
+}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0c2230; --text:#f3f7ff; --muted:#a9b7cc;
+  --panel:rgba(16,26,40,.94); --panel-border:rgba(255,255,255,.13);
+  --chip-bg:rgba(15,25,39,.72); --chip-border:rgba(255,255,255,.13);
+  --accent:#ffb020; --accent-text:#221500; --accent-hover:#ffc247; --accent-ink:#ffc247;
+  --tag-bg:rgba(255,176,32,.16);
+  --btn-bg:#1c2c42; --btn-hover:#243850; --btn-text:#f3f7ff; --btn-border:rgba(255,255,255,.17);
+  --focus:#ffd166; --heart:#ff6b81; --heart-off:rgba(255,255,255,.2);
+  --scrim:rgba(5,12,22,.6); --scrim-strong:rgba(5,12,22,.88);
+  --modal-scrim:rgba(0,0,0,.62); --shadow:0 18px 50px rgba(0,0,0,.48);
+  --toast-bg:#f3f7ff; --toast-text:#111827;
+  --coach-bg:rgba(243,247,255,.94); --coach-text:#111827;
 }
 *,*::before,*::after{ box-sizing:border-box; }
 html,body{ margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--bg); overscroll-behavior:none; -webkit-text-size-adjust:100%; }
@@ -64,13 +93,15 @@ p{ margin:0; }
 .topbar-left > *,.topbar-right > *{ pointer-events:auto; }
 .pchip{
   display:inline-flex; align-items:center; gap:10px;
-  min-height:54px; padding:6px 16px; border-radius:16px;
-  background:var(--chip-bg); border:2px solid var(--chip-border); color:var(--text);
-  box-shadow:0 4px 14px rgba(0,0,0,.08); white-space:nowrap;
+  min-height:54px; padding:6px 18px; border-radius:20px;
+  background:var(--chip-bg); border:1px solid var(--chip-border); color:var(--text);
+  backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15);
+  box-shadow:0 8px 24px rgba(24,58,44,.13), 0 1px 0 rgba(255,255,255,.7) inset;
+  white-space:nowrap;
   font-variant-numeric:tabular-nums;
 }
-.pchip.p1{ border-color:rgba(255,122,26,.55); }
-.pchip.p2{ border-color:rgba(43,123,255,.55); }
+.pchip.p1{ border-color:rgba(255,122,26,.55); box-shadow:0 8px 24px rgba(255,122,26,.18), 0 1px 0 rgba(255,255,255,.7) inset; }
+.pchip.p2{ border-color:rgba(43,123,255,.55); box-shadow:0 8px 24px rgba(43,123,255,.16), 0 1px 0 rgba(255,255,255,.7) inset; }
 .pname{ font-size:clamp(14px,1.9vmin,18px); font-weight:900; letter-spacing:.5px; opacity:.85; }
 .pchip.p1 .pname{ color:#e2680f; }
 .pchip.p2 .pname{ color:#2b7bff; }
@@ -82,10 +113,12 @@ p{ margin:0; }
 .pcoin svg{ width:clamp(16px,2.2vmin,20px); height:clamp(16px,2.2vmin,20px); fill:#ffb703; }
 .top-btn{
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
-  min-height:56px; padding:0 18px; border-radius:16px; cursor:pointer;
-  background:var(--chip-bg); border:2px solid var(--chip-border); color:var(--text);
+  min-height:56px; padding:0 20px; border-radius:20px; cursor:pointer;
+  background:var(--chip-bg); border:1px solid var(--chip-border); color:var(--text);
   font-weight:800; font-size:clamp(16px,2.05vmin,21px); white-space:nowrap;
-  box-shadow:0 4px 14px rgba(0,0,0,.08); transition:transform .08s ease, background-color .15s ease;
+  backdrop-filter:blur(14px) saturate(1.15); -webkit-backdrop-filter:blur(14px) saturate(1.15);
+  box-shadow:0 8px 24px rgba(24,58,44,.13), 0 1px 0 rgba(255,255,255,.7) inset;
+  transition:transform .08s ease, background-color .15s ease;
   touch-action:manipulation;
 }
 .top-btn svg{ width:24px; height:24px; flex:0 0 auto; fill:currentColor; }
@@ -472,34 +505,48 @@ const P_COLORS = ['#ff7a2f', '#2b7bff'];
 const TRAFFIC_COLORS = ['#4d8dff', '#22b8a6', '#a66cff', '#ffd23f', '#f25c9c', '#e6ecf5'];
 
 /* 画面配色跟随车机系统深浅模式，两套都准备好了，切换时下一帧直接生效 */
+/* 方案 B「清晨海滨」：浅色=白天海边公路，深色=同一条路的夜里 */
 const THEME_PARTS = {
   dark: {
-    ground1:'#081a25', ground2:'#0d2634',
-    road1:'#39445a', road2:'#2f394b',
-    edge:'#f6c94a', dash:'#eaf1fb',
-    tree1:'#17483d', tree2:'#1f5c4c',
-    grass1:'#12453a', grass2:'#0d3730',
+    ground1:'#0a1d2a', ground2:'#163544',
+    road1:'#3f4c62', road2:'#2b3546',
+    curb:'#ffb020', curbEdge:'#d98c10', curbShadow:'rgba(0,0,0,.34)',
+    dash:'#f2f7ff',
+    tree1:'#1b5a49', tree2:'#24775d', tree3:'#2f8f6f',
+    grass1:'#123b2e', grass2:'#0b2822',
     coin:'#ffc62e', coinEdge:'#fff1a8',
-    shadow:'rgba(4,10,18,.30)'
+    shadow:'rgba(3,9,16,.34)', contact:'rgba(3,9,16,.26)',
+    grain:.045, vignette:.34, sun:.10, stripe:.11
   },
   light: {
-    ground1:'#c9efd6', ground2:'#a8e0bf',
-    road1:'#606c7f', road2:'#525d6f',
-    edge:'#f5c542', dash:'#f8fafc',
-    tree1:'#3fa66b', tree2:'#2f8f5b',
-    grass1:'#b7e5cb', grass2:'#9ddcb7',
-    coin:'#ffc62e', coinEdge:'#fff1a8',
-    shadow:'rgba(20,45,32,.22)'
+    ground1:'#eaf8f0', ground2:'#cfe9dc',
+    road1:'#f5f8f9', road2:'#e1e9ec',
+    curb:'#ffb020', curbEdge:'#e0930f', curbShadow:'rgba(30,52,60,.16)',
+    dash:'#ffffff',
+    tree1:'#6cc38a', tree2:'#4aa96c', tree3:'#93d9a9',
+    grass1:'#d3f0dd', grass2:'#b4e4c6',
+    coin:'#ffc62e', coinEdge:'#fff6c9',
+    shadow:'rgba(24,58,44,.13)', contact:'rgba(24,58,44,.17)',
+    grain:.06, vignette:.15, sun:.16, stripe:.32
   }
 };
 const THEME = Object.assign({}, THEME_PARTS.dark);
 const mqDark = (window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null);
+// 支持网址强制指定配色：?theme=light 白天海滨 / ?theme=dark 夜色海滨
+const THEME_FORCE = (function(){
+  try{
+    const v = (new URLSearchParams(location.search || '').get('theme') || '').toLowerCase();
+    return (v === 'light' || v === 'dark') ? v : '';
+  }catch(e){ return ''; }
+})();
 function applyTheme(){
-  const dark = mqDark ? mqDark.matches : true;
+  const dark = THEME_FORCE ? (THEME_FORCE === 'dark') : (mqDark ? mqDark.matches : true);
   Object.assign(THEME, dark ? THEME_PARTS.dark : THEME_PARTS.light);
+  // CSS 侧同步（面板、卡片、按钮跟着变）
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
 }
 applyTheme();
-if(mqDark){
+if(mqDark && !THEME_FORCE){
   const onScheme = () => { applyTheme(); S.lastTs = 0; };
   if(mqDark.addEventListener) mqDark.addEventListener('change', onScheme);
   else if(mqDark.addListener) mqDark.addListener(onScheme);
@@ -758,6 +805,29 @@ function rr(c, x, y, w, h, r){
   c.closePath();
 }
 
+/* 车身轮廓（MEGA 是水滴形，其余圆角矩形），供车身/厚度/描边复用 */
+function bodyPath(c, hw, hh, w, h, mega){
+  c.beginPath();
+  if(mega){
+    c.moveTo(0, -hh);
+    c.bezierCurveTo(hw * 0.62, -hh, hw, -hh * 0.42, hw, hh * 0.02);
+    c.bezierCurveTo(hw, hh * 0.58, hw * 0.74, hh, hw * 0.34, hh);
+    c.lineTo(-hw * 0.34, hh);
+    c.bezierCurveTo(-hw * 0.74, hh, -hw, hh * 0.58, -hw, hh * 0.02);
+    c.bezierCurveTo(-hw, -hh * 0.42, -hw * 0.62, -hh, 0, -hh);
+    c.closePath();
+  }else{
+    const rad = w * 0.26;
+    const x = -hw, y = -hh;
+    c.moveTo(x + rad, y);
+    c.lineTo(x + w - rad, y); c.arcTo(x + w, y, x + w, y + rad, rad);
+    c.lineTo(x + w, y + h - rad); c.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+    c.lineTo(x + rad, y + h); c.arcTo(x, y + h, x, y + h - rad, rad);
+    c.lineTo(x, y + rad); c.arcTo(x, y, x + rad, y, rad);
+    c.closePath();
+  }
+}
+
 /* 俯视卡通理想车，前脸朝上 */
 function drawLiCar(c, cx, cy, w, h, car, opt){
   opt = opt || {};
@@ -776,10 +846,21 @@ function drawLiCar(c, cx, cy, w, h, car, opt){
     c.stroke();
     c.restore();
   }
-  // 阴影
-  c.fillStyle = THEME.shadow;
-  rr(c, -hw + w * 0.04, -hh + h * 0.05, w, h, w * 0.26);
+  // 落地投影：向右下投出一段，车像是浮在路面上
+  c.save();
+  c.fillStyle = THEME.contact;
+  c.beginPath();
+  c.ellipse(w * 0.05, hh * 0.74, hw * 1.04, hh * 0.52, 0, 0, Math.PI * 2);
   c.fill();
+  c.restore();
+
+  // 车身侧壁：车身轮廓往下偏一点先画一层暗色，做出厚度
+  c.save();
+  c.translate(0, h * 0.065);
+  c.fillStyle = 'rgba(10,20,32,.50)';
+  bodyPath(c, hw, hh, w, h, !!car.mega);
+  c.fill();
+  c.restore();
 
   // 车轮
   const ww = w * 0.16, wh = h * 0.19;
@@ -804,22 +885,22 @@ function drawLiCar(c, cx, cy, w, h, car, opt){
   const gd = c.createLinearGradient(-hw, 0, hw, 0);
   gd.addColorStop(0, car.c1); gd.addColorStop(0.42, car.c2); gd.addColorStop(1, car.c3);
   c.fillStyle = gd;
-  if(car.mega){
-    c.beginPath();
-    c.moveTo(0, -hh);
-    c.bezierCurveTo(hw * 0.62, -hh, hw, -hh * 0.42, hw, hh * 0.02);
-    c.bezierCurveTo(hw, hh * 0.58, hw * 0.74, hh, hw * 0.34, hh);
-    c.lineTo(-hw * 0.34, hh);
-    c.bezierCurveTo(-hw * 0.74, hh, -hw, hh * 0.58, -hw, hh * 0.02);
-    c.bezierCurveTo(-hw, -hh * 0.42, -hw * 0.62, -hh, 0, -hh);
-    c.closePath();
-    c.fill();
-  }else{
-    rr(c, -hw, -hh, w, h, w * 0.26);
-    c.fill();
-  }
+  bodyPath(c, hw, hh, w, h, !!car.mega);
+  c.fill();
+  // 车顶受光的高光扫过，增加立体感
+  c.save();
+  c.globalAlpha = 0.18;
+  const sheen = c.createLinearGradient(-hw, -hh, hw * 0.4, hh * 0.3);
+  sheen.addColorStop(0, '#ffffff');
+  sheen.addColorStop(0.6, 'rgba(255,255,255,0)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = sheen;
+  bodyPath(c, hw, hh, w, h, !!car.mega);
+  c.fill();
+  c.restore();
   c.strokeStyle = 'rgba(8,16,26,.28)';
   c.lineWidth = Math.max(1, w * 0.014);
+  bodyPath(c, hw, hh, w, h, !!car.mega);
   c.stroke();
 
   // 车顶玻璃
@@ -878,8 +959,18 @@ function drawTrafficCar(c, cx, cy, w, h, color){
   const hw = w / 2, hh = h / 2;
   c.save();
   c.translate(cx, cy);
-  c.fillStyle = THEME.shadow;
-  rr(c, -hw + w * 0.05, -hh + h * 0.05, w, h, w * 0.24); c.fill();
+  c.fillStyle = THEME.contact;
+  c.beginPath();
+  c.ellipse(w * 0.05, hh * 0.72, hw * 1.03, hh * 0.5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.save();
+  c.translate(0, h * 0.062);
+  c.fillStyle = 'rgba(10,20,32,.45)';
+  rr(c, -hw, -hh, w, h, w * 0.24); c.fill();
+  c.restore();
+  c.fillStyle = 'rgba(0,0,0,.5)';
+  rr(c, -hw - w * 0.03, -hh - h * 0.02, w * 0.06, h, w * 0.02); c.fill();
+  rr(c, hw - w * 0.03, -hh - h * 0.02, w * 0.06, h, w * 0.02); c.fill();
   c.fillStyle = '#141a23';
   const ww = w * 0.15, wh = h * 0.18;
   for(const sx of [-1, 1]) for(const yy of [-h * 0.26, h * 0.25]){
@@ -904,8 +995,15 @@ function drawTruck(c, cx, cy, w, h){
   const hw = w / 2, hh = h / 2;
   c.save();
   c.translate(cx, cy);
-  c.fillStyle = THEME.shadow;
-  rr(c, -hw + w * 0.05, -hh + h * 0.05, w, h, w * 0.12); c.fill();
+  c.fillStyle = THEME.contact;
+  c.beginPath();
+  c.ellipse(w * 0.05, hh * 0.70, hw * 1.02, hh * 0.5, 0, 0, Math.PI * 2);
+  c.fill();
+  c.save();
+  c.translate(0, h * 0.055);
+  c.fillStyle = 'rgba(10,20,32,.42)';
+  rr(c, -hw * 0.95, -hh, w * 0.95, h, w * 0.07); c.fill();
+  c.restore();
   c.fillStyle = '#141a23';
   const ww = w * 0.14, wh = h * 0.15;
   for(const sx of [-1, 1]) for(const yy of [-h * 0.30, -h * 0.05, h * 0.25]){
@@ -1175,6 +1273,23 @@ function render(){
   ctx.fillRect(0, 0, grassW, vh);
   ctx.fillRect(vw - grassW, 0, grassW, vh);
 
+  // 草地的浅色横纹，给地面一点起伏
+  ctx.save();
+  ctx.globalAlpha = 0.42;
+  const stripe = Math.max(46, vh * 0.10);
+  const sOff = (S.scroll * g.u * 0.55) % (stripe * 2);
+  for(let y = -stripe * 2 + sOff; y < vh + stripe; y += stripe * 2){
+    const stA = THEME.stripe || 0.30;
+    const st = ctx.createLinearGradient(0, y, 0, y + stripe);
+    st.addColorStop(0, 'rgba(255,255,255,0)');
+    st.addColorStop(0.5, 'rgba(255,255,255,' + stA + ')');
+    st.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = st;
+    ctx.fillRect(0, y, grassW, stripe);
+    ctx.fillRect(vw - grassW, y, grassW, stripe);
+  }
+  ctx.restore();
+
   // 树
   drawTrees(grassW, vh);
   drawTreesRight(vw - grassW, grassW, vh);
@@ -1187,43 +1302,117 @@ function render(){
   ctx.fillStyle = rgrad;
   ctx.fillRect(g.roadLeft, 0, g.roadW, vh);
 
-  // 路肩黄线
-  ctx.fillStyle = THEME.edge;
-  ctx.fillRect(g.roadLeft - Math.max(2, g.laneW * 0.022), 0, Math.max(2, g.laneW * 0.022), vh);
-  ctx.fillRect(g.roadLeft + g.roadW, 0, Math.max(2, g.laneW * 0.022), vh);
-
-  // 车道虚线
-  const dashLen = g.laneW * 0.34, gapLen = g.laneW * 0.38, period = dashLen + gapLen;
-  const off = (S.scroll * g.u) % period;
-  ctx.fillStyle = THEME.dash;
-  for(let i = 1; i < g.lanes; i++){
-    const x = g.roadLeft + i * g.laneW - Math.max(2, g.laneW * 0.018) / 2;
-    const lw = Math.max(2, g.laneW * 0.018);
-    for(let y = -period + off; y < vh; y += period){
-      ctx.fillRect(x, y, lw, dashLen);
-    }
+  // 路面颗粒（预生成的噪点图案，一帧一次填充）
+  const grain = ensureGrain();
+  if(grain){
+    ctx.save();
+    ctx.globalAlpha = THEME.grain;
+    ctx.fillStyle = grain;
+    ctx.fillRect(g.roadLeft, 0, g.roadW, vh);
+    ctx.restore();
   }
 
-  // 能量
+  // 每条车道中间的淡淡车辙，路看起来是“被压过”的
+  ctx.save();
+  ctx.fillStyle = 'rgba(30,52,60,.022)';
+  for(let i = 0; i < g.lanes; i++){
+    const cx0 = g.roadLeft + (i + 0.5) * g.laneW;
+    ctx.fillRect(cx0 - g.laneW * 0.17, 0, g.laneW * 0.34, vh);
+  }
+  ctx.restore();
+
+  // 路面靠两侧的柔和内阴影，让路面像凹下去一点
+  const sideShade = Math.max(10, g.laneW * 0.10);
+  const lShade = ctx.createLinearGradient(g.roadLeft, 0, g.roadLeft + sideShade, 0);
+  lShade.addColorStop(0, THEME.curbShadow);
+  lShade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = lShade;
+  ctx.fillRect(g.roadLeft, 0, sideShade, vh);
+  const rShade = ctx.createLinearGradient(g.roadLeft + g.roadW, 0, g.roadLeft + g.roadW - sideShade, 0);
+  rShade.addColorStop(0, THEME.curbShadow);
+  rShade.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rShade;
+  ctx.fillRect(g.roadLeft + g.roadW - sideShade, 0, sideShade, vh);
+
+  // 路缘石（橙黄立体边线：外侧暗、内侧亮，再加一圈投影）
+  const curbW = Math.max(3, g.laneW * 0.030);
+  for(const side of [0, 1]){
+    const x0 = side === 0 ? g.roadLeft - curbW : g.roadLeft + g.roadW;
+    ctx.fillStyle = THEME.curbEdge;
+    ctx.fillRect(x0, 0, curbW, vh);
+    ctx.fillStyle = THEME.curb;
+    ctx.fillRect(x0 + (side === 0 ? curbW * 0.34 : 0), 0, curbW * 0.66, vh);
+    ctx.fillStyle = 'rgba(255,255,255,.45)';
+    ctx.fillRect(x0 + (side === 0 ? curbW * 0.34 : curbW * 0.62), 0, Math.max(1, curbW * 0.16), vh);
+  }
+
+  // 车道虚线：圆头短段 + 一点点厚度感
+  const dashLen = g.laneW * 0.34, gapLen = g.laneW * 0.38, period = dashLen + gapLen;
+  const off = (S.scroll * g.u) % period;
+  const dashW = Math.max(2.5, g.laneW * 0.022);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = dashW;
+  for(let i = 1; i < g.lanes; i++){
+    const x = g.roadLeft + i * g.laneW;
+    // 影子
+    ctx.strokeStyle = 'rgba(30,52,60,.10)';
+    ctx.beginPath();
+    for(let y = -period + off; y < vh; y += period){
+      ctx.moveTo(x + dashW * 0.34, y + dashW * 0.5);
+      ctx.lineTo(x + dashW * 0.34, y + dashLen + dashW * 0.5);
+    }
+    ctx.stroke();
+    // 白线
+    ctx.strokeStyle = THEME.dash;
+    ctx.beginPath();
+    for(let y = -period + off; y < vh; y += period){
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + dashLen);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 能量（胶囊造型：地面投影 + 光晕 + 立体胶囊 + 闪电）
   for(const c of S.pickups){
     if(c.dead) continue;
     const px = g.roadLeft + c.x * g.laneW;
     const py = c.y * g.u;
     const r = g.laneW * 0.13;
+    const breath = 1 + Math.sin(c.phase * 2) * 0.06;
     ctx.save();
-    const glow = ctx.createRadialGradient(px, py, r * 0.2, px, py, r * 2.2);
-    glow.addColorStop(0, 'rgba(255,205,70,.42)');
+    const glow = ctx.createRadialGradient(px, py, r * 0.2, px, py, r * 2.4);
+    glow.addColorStop(0, 'rgba(255,205,70,.40)');
     glow.addColorStop(1, 'rgba(255,205,70,0)');
     ctx.fillStyle = glow;
-    ctx.beginPath(); ctx.arc(px, py, r * 2.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, r * 2.4, 0, Math.PI * 2); ctx.fill();
+
+    // 地面小投影
+    ctx.fillStyle = 'rgba(30,52,60,.16)';
+    ctx.beginPath();
+    ctx.ellipse(px + r * 0.18, py + r * 0.95, r * 0.72 * breath, r * 0.30, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.translate(px, py);
-    ctx.rotate(Math.sin(c.phase) * 0.12);
-    ctx.fillStyle = THEME.coin;
-    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(Math.sin(c.phase) * 0.10);
+    const cw = r * 1.36 * breath, ch = r * 2.30 * breath, cr = r * 0.68;
+    // 胶囊侧面（厚度）
+    ctx.fillStyle = 'rgba(210,140,0,.55)';
+    rr(ctx, -cw / 2, -ch / 2 + r * 0.10, cw, ch, cr); ctx.fill();
+    // 胶囊正面
+    const cg = ctx.createLinearGradient(-cw / 2, 0, cw / 2, 0);
+    cg.addColorStop(0, '#ffd45e'); cg.addColorStop(0.45, THEME.coin); cg.addColorStop(1, '#f0a800');
+    ctx.fillStyle = cg;
+    rr(ctx, -cw / 2, -ch / 2, cw, ch, cr); ctx.fill();
+    // 高光
+    ctx.globalAlpha = 0.75;
     ctx.fillStyle = THEME.coinEdge;
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#f0a800';
-    const s = r * 0.46;
+    rr(ctx, -cw / 2 + cw * 0.16, -ch / 2 + ch * 0.07, cw * 0.30, ch * 0.60, cw * 0.15); ctx.fill();
+    ctx.globalAlpha = 1;
+    // 闪电
+    ctx.fillStyle = '#8a5a00';
+    const s = r * 0.52;
     ctx.beginPath();
     ctx.moveTo(s * 0.15, -s); ctx.lineTo(-s * 0.55, s * 0.12); ctx.lineTo(-s * 0.05, s * 0.12);
     ctx.lineTo(-s * 0.18, s); ctx.lineTo(s * 0.55, -s * 0.1); ctx.lineTo(s * 0.05, -s * 0.1);
@@ -1262,6 +1451,23 @@ function render(){
   }
   ctx.globalAlpha = 1;
 
+  // 环境光：顶部暖光 + 四周暗角，做出画面纵深
+  if(THEME.sun){
+    const sg = ctx.createLinearGradient(0, -20, 0, vh * 0.85);
+    sg.addColorStop(0, 'rgba(255,247,224,' + THEME.sun + ')');
+    sg.addColorStop(1, 'rgba(255,247,224,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(-20, -20, vw + 40, vh + 40);
+  }
+  if(THEME.vignette){
+    const vg = ctx.createRadialGradient(vw * 0.5, vh * 0.52, Math.min(vw, vh) * 0.30,
+                                        vw * 0.5, vh * 0.52, Math.max(vw, vh) * 0.80);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(8,24,32,' + THEME.vignette + ')');
+    ctx.fillStyle = vg;
+    ctx.fillRect(-20, -20, vw + 40, vh + 40);
+  }
+
   // 受击闪红
   if(S.flash > 0){
     ctx.fillStyle = 'rgba(255,70,60,' + (S.flash * 0.22).toFixed(3) + ')';
@@ -1271,40 +1477,81 @@ function render(){
   ctx.restore();
 }
 
+/* 预生成一次路面颗粒图案，避免每帧造噪点 */
+let grainPattern = null;
+function ensureGrain(){
+  if(grainPattern) return grainPattern;
+  try{
+    const s = document.createElement('canvas');
+    s.width = 96; s.height = 96;
+    const c2 = s.getContext('2d');
+    const img = c2.createImageData(96, 96);
+    for(let i = 0; i < img.data.length; i += 4){
+      const v = 190 + Math.random() * 65;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = Math.random() < 0.55 ? 26 : 0;
+    }
+    c2.putImageData(img, 0, 0);
+    grainPattern = ctx.createPattern(s, 'repeat');
+  }catch(e){ grainPattern = null; }
+  return grainPattern;
+}
+
 function drawTrees(_w, vh){
   const g = G;
-  const spacing = 190;
+  const spacing = 235;
   const speed = S.scroll * g.u * 0.9;
   const n = Math.ceil(vh / spacing) + 2;
   for(let i = 0; i < n; i++){
     const baseY = ((i * spacing + speed) % (vh + spacing * 2)) - spacing;
     const x = g.roadLeft * (0.18 + 0.62 * ((i * 37) % 100) / 100);
-    drawTree(x, baseY, g.laneW * 0.16, i);
+    drawTree(x, baseY, g.laneW * 0.21, i);
   }
 }
 function drawTreesRight(rightStart, grassW, vh){
   const g = G;
-  const spacing = 220;
+  const spacing = 265;
   const speed = S.scroll * g.u * 0.9;
   const n = Math.ceil(vh / spacing) + 2;
   for(let i = 0; i < n; i++){
     const baseY = ((i * spacing + speed * 1.1) % (vh + spacing * 2)) - spacing;
     const x = rightStart + grassW * (0.22 + 0.6 * ((i * 53) % 100) / 100);
-    drawTree(x, baseY, g.laneW * 0.15, i + 3);
+    drawTree(x, baseY, g.laneW * 0.19, i + 3);
   }
 }
 function drawTree(x, y, r, seed){
   const c = ctx;
   c.save();
-  c.globalAlpha = 0.95;
-  c.fillStyle = 'rgba(0,0,0,.22)';
-  c.beginPath(); c.ellipse(x + r * 0.2, y + r * 0.55, r * 0.85, r * 0.45, 0, 0, Math.PI * 2); c.fill();
+  // 斜向落地长影，制造体积与光照方向（右下方）
+  c.fillStyle = 'rgba(24,58,44,.13)';
+  c.beginPath();
+  c.ellipse(x + r * 0.30, y + r * 0.62, r * 0.86, r * 0.30, 0.14, 0, Math.PI * 2);
+  c.fill();
+  // 暗色底团
+  c.globalAlpha = 0.98;
   c.fillStyle = THEME.tree1;
-  c.beginPath(); c.arc(x, y + r * 0.25, r * 0.75, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.arc(x - r * 0.5, y + r * 0.5, r * 0.55, 0, Math.PI * 2); c.fill();
-  c.beginPath(); c.arc(x + r * 0.5, y + r * 0.5, r * 0.52, 0, Math.PI * 2); c.fill();
+  c.beginPath();
+  c.arc(x - r * 0.36, y + r * 0.28, r * 0.62, 0, Math.PI * 2);
+  c.arc(x + r * 0.40, y + r * 0.30, r * 0.58, 0, Math.PI * 2);
+  c.arc(x, y + r * 0.12, r * 0.72, 0, Math.PI * 2);
+  c.fill();
+  // 主体
   c.fillStyle = THEME.tree2;
-  c.beginPath(); c.arc(x, y, r * 0.7, 0, Math.PI * 2); c.fill();
+  c.beginPath();
+  c.arc(x - r * 0.26, y + r * 0.10, r * 0.52, 0, Math.PI * 2);
+  c.arc(x + r * 0.28, y + r * 0.12, r * 0.48, 0, Math.PI * 2);
+  c.arc(x, y - r * 0.04, r * 0.62, 0, Math.PI * 2);
+  c.fill();
+  // 顶部受光面
+  c.fillStyle = THEME.tree3;
+  c.beginPath();
+  c.arc(x - r * 0.16, y - r * 0.20, r * 0.40, 0, Math.PI * 2);
+  c.fill();
+  c.globalAlpha = 0.55;
+  c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.arc(x - r * 0.24, y - r * 0.30, r * 0.20, 0, Math.PI * 2);
+  c.fill();
   c.restore();
 }
 
