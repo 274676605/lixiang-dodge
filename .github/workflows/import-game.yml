@@ -21,7 +21,7 @@ jobs:
         run: |
           for i in 1 2 3 4 5; do
             echo "try $i"
-            if curl -fsSL --http1.1 --retry 4 --retry-delay 5 -A "Mozilla/5.0" -o index.html "https://aka.doubaocdn.com/s/ySZHJkNVDf"; then
+            if curl -fsSL --http1.1 --retry 4 --retry-delay 5 -A "Mozilla/5.0" -o index.html "https://aka.doubaocdn.com/s/YNkUw47ciH"; then
               break
             fi
             sleep 8
@@ -34,5 +34,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add index.html
-          git commit -m "update: 斜俯视加大俯角 + 车更贴合路面" || exit 0
+          git commit -m "update: 动画电影画风（柔和光影/软阴影/路面质感）" || exit 0
           git push
