@@ -524,18 +524,18 @@ const THEME_PARTS = {
   },
   light: {
     ground1:'#eaf8f0', ground2:'#cfe9dc',
-    road1:'#cbd8de', road2:'#a8bfcc',
-    curb:'#ffb020', curbEdge:'#e0930f', curbShadow:'rgba(30,52,60,.20)',
+    road1:'#b4c3cb', road2:'#8da0ab',
+    curb:'#ffab1f', curbEdge:'#d9870c', curbShadow:'rgba(30,52,60,.20)',
     dash:'#ffffff',
-    tree1:'#4fae78', tree2:'#2f8a59', tree3:'#8ed4a6',
-    grass1:'#88d2aa', grass2:'#64b98b',
+    tree1:'#2f9a63', tree2:'#1b7a4c', tree3:'#6ccb90',
+    grass1:'#5fbe86', grass2:'#3f9e6b',
     coin:'#ffc62e', coinEdge:'#fff6c9',
     shadow:'rgba(24,58,44,.15)', contact:'rgba(24,58,44,.20)',
-    sky1:'#bfe3f4', sky2:'#e6f5f2', sea:'#5cbcda', sea2:'#a6dcee',
-    sand:'rgba(244,232,204,.55)', far:'#a8d5c0',
-    fogRGB:'255,255,255', cloudRGB:'255,255,255', cloudA:.38,
-    hazeRGB:'238,252,250', hazeA:.38,
-    grain:.06, vignette:.16, sun:.05, stripe:.32
+    sky1:'#6cc4ea', sky2:'#a9e0f4', sea:'#159fcb', sea2:'#6fd0e8',
+    sand:'rgba(244,232,204,.55)', far:'#7cc2a4',
+    fogRGB:'255,255,255', cloudRGB:'255,255,255', cloudA:.16,
+    hazeRGB:'236,252,248', hazeA:.20,
+    grain:.06, vignette:.20, sun:.03, stripe:.32
   }
 };
 const THEME = Object.assign({}, THEME_PARTS.dark);
@@ -1698,13 +1698,13 @@ function drawGrade(vw, vh){
   // 阳光 bloom（加光叠加，只铺在画面上半部分）
   c.save();
   try{ c.globalCompositeOperation = 'lighter'; }catch(e){}
-  const sx = vw * 0.34, sy = CAM.horizon - vh * 0.02;
-  const b = c.createRadialGradient(sx, sy, 1, sx, sy, vh * 0.62);
-  b.addColorStop(0, 'rgba(255,238,190,.07)');
-  b.addColorStop(0.32, 'rgba(255,234,182,.03)');
+  const sx = vw * 0.34, sy = CAM.horizon;
+  const b = c.createRadialGradient(sx, sy, 1, sx, sy, vh * 0.30);
+  b.addColorStop(0, 'rgba(255,240,196,.10)');
+  b.addColorStop(0.35, 'rgba(255,238,190,.03)');
   b.addColorStop(1, 'rgba(255,234,182,0)');
   c.fillStyle = b;
-  c.fillRect(-20, -20, vw + 40, CAM.horizon + vh * 0.62);
+  c.fillRect(-20, CAM.horizon - vh * 0.32, vw + 40, vh * 0.64);
   c.restore();
 }
 
@@ -1772,19 +1772,17 @@ function drawSky3D(vw, vh){
 
   // 低角度阳光：地平线偏左的一团暖光 + 几道斜射光柱（动画片里的丁达尔光）
   ctx.save();
-  const sunX = vw * 0.34, sunY = HZ - vh * 0.02;
-  const sg2 = ctx.createRadialGradient(sunX, sunY, 1, sunX, sunY, vh * 0.34);
-  sg2.addColorStop(0, 'rgba(255,247,214,.40)');
-  sg2.addColorStop(0.30, 'rgba(255,243,205,.12)');
-  sg2.addColorStop(1, 'rgba(255,245,215,0)');
+  const sunX = vw * 0.34, sunY = HZ - vh * 0.004;
+  ctx.translate(sunX, sunY);
+  ctx.scale(1, 0.55);
+  const sg2 = ctx.createRadialGradient(0, 0, 1, 0, 0, vh * 0.42);
+  sg2.addColorStop(0, 'rgba(255,241,192,.46)');
+  sg2.addColorStop(0.30, 'rgba(255,238,190,.17)');
+  sg2.addColorStop(1, 'rgba(255,240,200,0)');
   ctx.fillStyle = sg2;
-  ctx.fillRect(-90, HZ - vh * 0.5, vw + 180, vh * 0.5);
-  // 太阳附近的大气散射（第二层更散的光，避免出现硬边光柱）
-  const sg3 = ctx.createRadialGradient(sunX, sunY, vh * 0.10, sunX, sunY, vh * 0.62);
-  sg3.addColorStop(0, 'rgba(255,248,224,.05)');
-  sg3.addColorStop(1, 'rgba(255,246,220,0)');
-  ctx.fillStyle = sg3;
-  ctx.fillRect(-90, HZ - vh * 0.7, vw + 180, vh * 0.72);
+  ctx.beginPath();
+  ctx.arc(0, 0, vh * 0.42, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 
   // 海
@@ -2310,8 +2308,8 @@ function drawTree3D(x, y, r, seed, bush){
   c.restore();
   // 顶部轮廓光（逆着太阳的那一侧边缘提亮，立体感的关键）
   c.save();
-  c.globalAlpha = 0.55;
-  c.strokeStyle = 'rgba(232,255,236,.75)';
+  c.globalAlpha = 0.34;
+  c.strokeStyle = 'rgba(232,255,236,.70)';
   c.lineWidth = Math.max(1, r * 0.045);
   c.beginPath();
   c.arc(x, y - r * 0.62, r * 0.645, Math.PI * 1.04, Math.PI * 1.52);
@@ -2448,7 +2446,7 @@ function drawSpeedFx(vw, vh){
 }
 
 /* 统一车身骨架：透视顶面 + 后脸 + 贴地轮胎（3D 透视版） */
-function carBody3D(cx, cy, w, h, o){
+function carBody3DOld2(cx, cy, w, h, o){
   const c = ctx;
   const gy = cy + h * 0.46;
   const roofY = gy - h;
@@ -2681,6 +2679,269 @@ function carBody3D(cx, cy, w, h, o){
     }
   }
   c.restore();
+}
+
+/* ==== 皮克斯风车身：三面受光 + 高光块 + 接触阴影 ==== */
+function carBody3D(cx, cy, w, h, o){
+  const c = ctx;
+  const gy = cy + h * 0.46;
+  const roofY = gy - h;
+  const R = w / 2, bw = R * 1.01;
+  const c1 = o.c1, c2 = o.c2, c3 = o.c3;   // c3 亮面 / c2 中间调 / c1 暗面
+
+  const dR = Math.max(0, camDist(cy));
+  const sR = Math.max(0.06, camS(cy));
+  const sF = CAM.zNear / (CAM.zNear + dR + (o.lenM || 4.9));
+  const yFG = CAM.horizon + (CAM.baseY - CAM.horizon) * sF;
+  const topD = Math.max(h * 0.30, Math.min(h * 0.62, (gy - yFG) * 0.30));
+  const frontY = roofY - topD;
+  const halfF = bw * Math.max(0.54, Math.min(0.86, 0.58 + 0.28 * (sF / sR)));
+
+  /* ---------- 1. 地面投影：软影 → 接触暗部 → 车轮压痕 ---------- */
+  c.save();
+  const sr = c.createRadialGradient(cx + w * 0.05, gy + h * 0.02, 1, cx + w * 0.05, gy + h * 0.02, bw * 1.42);
+  sr.addColorStop(0, 'rgba(12,36,30,.30)');
+  sr.addColorStop(0.48, 'rgba(12,36,30,.16)');
+  sr.addColorStop(1, 'rgba(12,36,30,0)');
+  c.fillStyle = sr;
+  c.beginPath();
+  c.ellipse(cx + w * 0.05, gy + h * 0.05, bw * 1.42, h * 0.24, 0, 0, Math.PI * 2);
+  c.fill();
+  const cta = c.createRadialGradient(cx, gy - h * 0.01, 1, cx, gy - h * 0.01, bw * 1.02);
+  cta.addColorStop(0, 'rgba(4,14,20,.55)');
+  cta.addColorStop(0.62, 'rgba(4,14,20,.30)');
+  cta.addColorStop(1, 'rgba(4,14,20,0)');
+  c.fillStyle = cta;
+  c.beginPath();
+  c.ellipse(cx, gy - h * 0.012, bw * 1.02, h * 0.062, 0, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+
+  /* ---------- 2. 顶面（引擎盖/车顶，最亮的面） ---------- */
+  const topP = new Path2D();
+  topP.moveTo(cx - halfF * 0.92, frontY + h * 0.02);
+  topP.quadraticCurveTo(cx, frontY - h * 0.035, cx + halfF * 0.92, frontY + h * 0.02);
+  topP.lineTo(cx + bw * 0.90, roofY + h * 0.01);
+  topP.lineTo(cx - bw * 0.90, roofY + h * 0.01);
+  topP.closePath();
+  const tg = c.createLinearGradient(0, frontY, 0, roofY + h * 0.02);
+  tg.addColorStop(0, c3);
+  tg.addColorStop(0.42, c2);
+  tg.addColorStop(1, c2);
+  c.fillStyle = tg;
+  c.fill(topP);
+  c.save();
+  c.clip(topP);
+  // 横向：左侧迎光、右侧背光
+  const tlg = c.createLinearGradient(cx - bw, 0, cx + bw, 0);
+  tlg.addColorStop(0, 'rgba(255,255,255,.38)');
+  tlg.addColorStop(0.42, 'rgba(255,255,255,.06)');
+  tlg.addColorStop(1, 'rgba(8,20,32,.26)');
+  c.fillStyle = tlg;
+  c.fillRect(cx - bw * 1.3, frontY - h * 0.1, bw * 2.6, topD + h * 0.2);
+  // 顶面高光块（软椭圆，皮克斯式"一大块高光"）
+  const sp = c.createRadialGradient(cx - bw * 0.34, frontY + topD * 0.42, 1, cx - bw * 0.34, frontY + topD * 0.42, bw * 0.78);
+  sp.addColorStop(0, 'rgba(255,255,255,.42)');
+  sp.addColorStop(0.55, 'rgba(255,255,255,.12)');
+  sp.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = sp;
+  c.fillRect(cx - bw * 1.2, frontY - h * 0.1, bw * 2.4, topD + h * 0.3);
+  c.restore();
+
+  // 车顶玻璃（带天空反射）
+  const gTop = frontY + topD * 0.40, gBot = roofY + h * 0.015;
+  const glassP = new Path2D();
+  glassP.moveTo(cx - halfF * 0.56, gTop);
+  glassP.lineTo(cx + halfF * 0.56, gTop);
+  glassP.lineTo(cx + bw * 0.52, gBot);
+  glassP.lineTo(cx - bw * 0.52, gBot);
+  glassP.closePath();
+  const gg = c.createLinearGradient(cx - bw * 0.5, gTop, cx + bw * 0.5, gBot);
+  gg.addColorStop(0, 'rgba(96,132,158,.96)');
+  gg.addColorStop(0.35, 'rgba(40,60,80,.97)');
+  gg.addColorStop(1, 'rgba(18,28,40,.98)');
+  c.fillStyle = gg;
+  c.fill(glassP);
+  c.save();
+  c.clip(glassP);
+  const refl = c.createLinearGradient(cx - halfF * 0.6, gTop, cx + halfF * 0.2, gBot);
+  refl.addColorStop(0, 'rgba(232,248,255,.34)');
+  refl.addColorStop(0.55, 'rgba(232,248,255,.06)');
+  refl.addColorStop(1, 'rgba(232,248,255,0)');
+  c.fillStyle = refl;
+  c.fillRect(cx - bw * 0.7, gTop, bw * 1.4, (gBot - gTop) + 2);
+  c.restore();
+  // 车顶前缘高光
+  c.strokeStyle = 'rgba(255,255,255,.62)';
+  c.lineWidth = Math.max(1, h * 0.013);
+  c.beginPath();
+  c.moveTo(cx - halfF * 0.92, frontY + h * 0.02);
+  c.quadraticCurveTo(cx, frontY - h * 0.035, cx + halfF * 0.92, frontY + h * 0.02);
+  c.stroke();
+  if(o.lidar){
+    c.fillStyle = '#0a1119';
+    c.beginPath();
+    c.ellipse(cx, frontY + h * 0.015, w * 0.05, h * 0.022, 0, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = 'rgba(150,220,255,.35)';
+    c.beginPath();
+    c.ellipse(cx, frontY + h * 0.010, w * 0.02, h * 0.008, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  /* ---------- 3. 后脸（车身主面） ---------- */
+  const bodyP = new Path2D();
+  bodyP.moveTo(cx - bw * 0.99, gy - h * 0.09);
+  bodyP.quadraticCurveTo(cx - bw * 1.02, gy - h * 0.44, cx - bw * 0.94, roofY + h * 0.15);
+  bodyP.quadraticCurveTo(cx - bw * 0.90, roofY + h * 0.01, cx - bw * 0.74, roofY + h * 0.01);
+  bodyP.lineTo(cx + bw * 0.74, roofY + h * 0.01);
+  bodyP.quadraticCurveTo(cx + bw * 0.90, roofY + h * 0.01, cx + bw * 0.94, roofY + h * 0.15);
+  bodyP.quadraticCurveTo(cx + bw * 1.02, gy - h * 0.44, cx + bw * 0.99, gy - h * 0.09);
+  bodyP.quadraticCurveTo(cx + bw * 0.92, gy - h * 0.005, cx + bw * 0.68, gy - h * 0.005);
+  bodyP.lineTo(cx - bw * 0.68, gy - h * 0.005);
+  bodyP.quadraticCurveTo(cx - bw * 0.92, gy - h * 0.005, cx - bw * 0.99, gy - h * 0.09);
+  bodyP.closePath();
+
+  const hg = c.createLinearGradient(cx - bw, 0, cx + bw, 0);
+  hg.addColorStop(0, c3);
+  hg.addColorStop(0.24, c2);
+  hg.addColorStop(0.68, c2);
+  hg.addColorStop(1, c1);
+  c.fillStyle = hg;
+  c.fill(bodyP);
+
+  c.save();
+  c.clip(bodyP);
+  // 纵向受光：上亮下暗
+  const vg = c.createLinearGradient(0, roofY, 0, gy);
+  vg.addColorStop(0, 'rgba(255,255,255,.20)');
+  vg.addColorStop(0.30, 'rgba(255,255,255,.05)');
+  vg.addColorStop(0.72, 'rgba(6,18,28,.10)');
+  vg.addColorStop(1, 'rgba(6,18,28,.42)');
+  c.fillStyle = vg;
+  c.fillRect(cx - bw * 1.2, roofY - 4, bw * 2.4, h + 8);
+  // 右侧冷调环境光
+  const rgt = c.createLinearGradient(cx + bw, 0, cx + bw * 0.45, 0);
+  rgt.addColorStop(0, 'rgba(28,72,104,.30)');
+  rgt.addColorStop(1, 'rgba(28,72,104,0)');
+  c.fillStyle = rgt;
+  c.fillRect(cx + bw * 0.40, roofY - 4, bw * 0.7, h + 8);
+  // 左侧轮廓光（暖）
+  const lgt = c.createLinearGradient(cx - bw, 0, cx - bw * 0.66, 0);
+  lgt.addColorStop(0, 'rgba(255,246,214,.55)');
+  lgt.addColorStop(1, 'rgba(255,246,214,0)');
+  c.fillStyle = lgt;
+  c.fillRect(cx - bw * 1.1, roofY - 4, bw * 0.46, h + 8);
+  // 车身中部的大高光块（车漆反射天空）
+  const bsp = c.createRadialGradient(cx - bw * 0.34, roofY + h * 0.30, 1, cx - bw * 0.34, roofY + h * 0.30, bw * 0.62);
+  bsp.addColorStop(0, 'rgba(255,255,255,.17)');
+  bsp.addColorStop(0.5, 'rgba(255,255,255,.05)');
+  bsp.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = bsp;
+  c.fillRect(cx - bw * 1.1, roofY - 4, bw * 2.2, h + 8);
+  // 底部地面反光（暖绿反弹光）
+  const bnc = c.createLinearGradient(0, gy - h * 0.22, 0, gy);
+  bnc.addColorStop(0, 'rgba(196,240,206,0)');
+  bnc.addColorStop(1, 'rgba(196,240,206,.16)');
+  c.fillStyle = bnc;
+  c.fillRect(cx - bw * 1.1, gy - h * 0.24, bw * 2.2, h * 0.26);
+  c.restore();
+
+  /* ---------- 4. 后窗 ---------- */
+  const wTop = roofY + h * 0.15, wBot = roofY + h * 0.47;
+  const winP = new Path2D();
+  winP.moveTo(cx - bw * 0.60, wTop);
+  winP.lineTo(cx + bw * 0.60, wTop);
+  winP.lineTo(cx + bw * 0.70, wBot);
+  winP.lineTo(cx - bw * 0.70, wBot);
+  winP.closePath();
+  const wgr = c.createLinearGradient(0, wTop, 0, wBot);
+  wgr.addColorStop(0, 'rgba(92,126,152,.97)');
+  wgr.addColorStop(0.30, 'rgba(40,60,82,.97)');
+  wgr.addColorStop(1, 'rgba(16,26,40,.98)');
+  c.fillStyle = wgr;
+  c.fill(winP);
+  c.save();
+  c.clip(winP);
+  const wrefl = c.createLinearGradient(cx - bw * 0.7, wTop, cx + bw * 0.1, wBot);
+  wrefl.addColorStop(0, 'rgba(226,244,255,.30)');
+  wrefl.addColorStop(0.45, 'rgba(226,244,255,.05)');
+  wrefl.addColorStop(1, 'rgba(226,244,255,0)');
+  c.fillStyle = wrefl;
+  c.fillRect(cx - bw * 0.8, wTop, bw * 1.6, (wBot - wTop) + 2);
+  c.restore();
+  // 窗框（细亮线）
+  c.strokeStyle = 'rgba(255,255,255,.35)';
+  c.lineWidth = Math.max(0.8, h * 0.008);
+  c.stroke(winP);
+
+  /* ---------- 5. 尾灯 + 光晕 + 地面红光 ---------- */
+  c.save();
+  c.shadowColor = 'rgba(255,58,84,.95)';
+  c.shadowBlur = w * 0.34;
+  c.fillStyle = '#ff3a4e';
+  rr(c, cx - bw * 0.78, gy - h * 0.40, w * 0.78, h * 0.048, h * 0.024);
+  c.fill();
+  c.restore();
+  c.fillStyle = 'rgba(255,232,238,.95)';
+  rr(c, cx - bw * 0.70, gy - h * 0.386, w * 0.70, h * 0.014, h * 0.007);
+  c.fill();
+  const gl = c.createRadialGradient(cx, gy - h * 0.20, 1, cx, gy - h * 0.20, w * 0.60);
+  gl.addColorStop(0, 'rgba(255,70,90,.22)');
+  gl.addColorStop(1, 'rgba(255,70,90,0)');
+  c.fillStyle = gl;
+  c.beginPath();
+  c.ellipse(cx, gy - h * 0.14, w * 0.56, h * 0.12, 0, 0, Math.PI * 2);
+  c.fill();
+
+  /* ---------- 6. 保险杠 / 牌照 / 扩散器 ---------- */
+  c.fillStyle = 'rgba(14,24,34,.58)';
+  rr(c, cx - bw * 0.80, gy - h * 0.155, w * 0.80, h * 0.078, h * 0.032);
+  c.fill();
+  if(o.plate){
+    c.fillStyle = 'rgba(255,255,255,.40)';
+    rr(c, cx - w * 0.11, gy - h * 0.142, w * 0.22, h * 0.054, h * 0.014);
+    c.fill();
+  }
+  c.fillStyle = 'rgba(8,16,24,.44)';
+  rr(c, cx - bw * 0.34, gy - h * 0.055, w * 0.34, h * 0.032, h * 0.012);
+  c.fill();
+
+  /* ---------- 7. 轮胎 ---------- */
+  for(const side of [-1, 1]){
+    const wx = cx + side * bw * 0.80;
+    const tg2 = c.createLinearGradient(0, gy - h * 0.20, 0, gy + h * 0.03);
+    tg2.addColorStop(0, '#3a4653');
+    tg2.addColorStop(0.42, '#1a232d');
+    tg2.addColorStop(1, '#05090e');
+    c.fillStyle = tg2;
+    rr(c, wx - w * 0.060, gy - h * 0.205, w * 0.120, h * 0.225, w * 0.044);
+    c.fill();
+    // 轮毂
+    c.fillStyle = 'rgba(198,214,228,.66)';
+    rr(c, wx - w * 0.030, gy - h * 0.170, w * 0.060, h * 0.108, w * 0.026);
+    c.fill();
+    c.fillStyle = 'rgba(120,140,160,.55)';
+    rr(c, wx - w * 0.014, gy - h * 0.155, w * 0.028, h * 0.075, w * 0.013);
+    c.fill();
+    // 顶部高光
+    c.fillStyle = 'rgba(255,255,255,.22)';
+    rr(c, wx - w * 0.054, gy - h * 0.196, w * 0.108, h * 0.020, w * 0.010);
+    c.fill();
+    // 接地暗部
+    c.fillStyle = 'rgba(3,8,14,.42)';
+    rr(c, wx - w * 0.060, gy - h * 0.028, w * 0.120, h * 0.034, w * 0.014);
+    c.fill();
+  }
+
+  /* ---------- 8. 后视镜 ---------- */
+  if(w > 60){
+    for(const side of [-1, 1]){
+      c.fillStyle = side < 0 ? c3 : c1;
+      rr(c, cx + side * bw * 0.96 - (side > 0 ? 0 : w * 0.075), roofY + h * 0.16, w * 0.075, h * 0.045, w * 0.024);
+      c.fill();
+    }
+  }
 }
 
 /* 斜后视角的理想（透视顶面 + 后脸 + 贴地轮胎） */
@@ -4259,3 +4520,6 @@ ensureLoop();
 </script>
 </body>
 </html>
+
+
+
