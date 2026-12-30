@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
 
+# 自动从直链抓取最新 index.html 并提交到 main
 jobs:
   import:
     if: github.actor != 'github-actions[bot]'
@@ -27,22 +28,10 @@ jobs:
           done
           ls -l index.html
 
-      - name: Download defend.html
-        run: |
-          for i in 1 2 3 4 5; do
-            echo "try $i"
-            if curl -fsSL --http1.1 --retry 4 --retry-delay 5 -A "Mozilla/5.0" -o defend.html "https://aka.doubaocdn.com/s/wVivS2T6V9"; then
-              break
-            fi
-            sleep 8
-          done
-          ls -l defend.html
-          grep -c "保卫理想" defend.html || true
-
-      - name: Commit files
+      - name: Commit index.html
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html defend.html
-          git commit -m "update: 新增保卫理想塔防 defend.html" || exit 0
+          git add index.html
+          git commit -m "update: 同步赛车页" || exit 0
           git push
