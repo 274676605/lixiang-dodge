@@ -2291,13 +2291,11 @@ function drawLiCar3D(cx, cy, w, h, car){
   c.ellipse(cx + w * 0.045, b - h * 0.035, bw * 0.90, h * 0.075, 0, 0, Math.PI * 2);
   c.fill();
 
-  // 后轮（几乎藏在车身里，只留一点暗边）
+  // 后轮（藏在车身下，只负责底边的一点暗部）
   for(const side of [-1, 1]){
-    const wx = cx + side * R * 0.94 - w * 0.05;
+    const wcx = cx + side * R * 0.84;
     c.fillStyle = '#141b23';
-    rr(c, wx, b - h * 0.235, w * 0.095, h * 0.225, w * 0.038); c.fill();
-    c.fillStyle = 'rgba(206,220,232,.50)';
-    rr(c, wx + w * 0.024, b - h * 0.195, w * 0.048, h * 0.110, w * 0.022); c.fill();
+    rr(c, wcx - w * 0.05, b - h * 0.235, w * 0.10, h * 0.225, w * 0.040); c.fill();
   }
 
   // 车身轮廓
