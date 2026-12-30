@@ -777,7 +777,7 @@ function measure(){
   const laneW = Math.min(vw * 0.150, vh * 0.215);
   const roadW = laneW * lanes;
   const u = laneW / LANE_UNIT;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const dpr = Math.min((window.devicePixelRatio || 1) * 1.3, 2.6);
 
   canvas.width = Math.max(1, Math.round(iw * dpr));
   canvas.height = Math.max(1, Math.round(ih * dpr));
@@ -1681,19 +1681,44 @@ function drawSky3D(vw, vh){
   }
   ctx.restore();
 
-  // 远山
+  // 远山（两层，远层浅、近层深，拉开空气感）
+  ctx.save();
+  ctx.globalAlpha = 0.34;
+  ctx.fillStyle = THEME.far;
+  ctx.beginPath();
+  ctx.moveTo(-90, HZ + 2);
+  const seg0 = vw / 3.2;
+  for(let i = 0; i < 4; i++){
+    ctx.lineTo(-90 + seg0 * i + seg0 * 0.5, HZ - vh * (0.062 + (i % 2) * 0.022));
+    ctx.lineTo(-90 + seg0 * (i + 1), HZ + 2);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
   ctx.save();
   ctx.globalAlpha = 0.5;
   ctx.fillStyle = THEME.far;
   ctx.beginPath();
-  ctx.moveTo(-20, HZ + 2);
+  ctx.moveTo(-90, HZ + 2);
   const seg = vw / 4.5;
   for(let i = 0; i < 5; i++){
-    ctx.lineTo(-20 + seg * i + seg * 0.5, HZ - vh * (i % 2 ? 0.030 : 0.052));
-    ctx.lineTo(-20 + seg * (i + 1), HZ + 2);
+    ctx.lineTo(-90 + seg * i + seg * 0.5, HZ - vh * (i % 2 ? 0.030 : 0.052));
+    ctx.lineTo(-90 + seg * (i + 1), HZ + 2);
   }
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
+
+  // 低角度阳光：地平线偏左的一团暖光
+  ctx.save();
+  const sunX = vw * 0.34, sunY = HZ - vh * 0.02;
+  const sg2 = ctx.createRadialGradient(sunX, sunY, 1, sunX, sunY, vh * 0.42);
+  sg2.addColorStop(0, 'rgba(255,247,214,.75)');
+  sg2.addColorStop(0.35, 'rgba(255,243,205,.22)');
+  sg2.addColorStop(1, 'rgba(255,245,215,0)');
+  ctx.fillStyle = sg2;
+  ctx.fillRect(-90, HZ - vh * 0.5, vw + 180, vh * 0.5);
   ctx.restore();
 
   // 海
@@ -1727,6 +1752,25 @@ function drawSky3D(vw, vh){
   gd.addColorStop(1, THEME.grass2);
   ctx.fillStyle = gd;
   ctx.fillRect(-90, HZ + 2, vw + 180, vh - HZ + 90);
+
+  // 草地上的明暗斑块（随里程缓慢移动，破掉平涂感）
+  ctx.save();
+  for(let i = 0; i < 7; i++){
+    let sd = Math.sin(i * 7.312 + 3.7) * 9898.13;
+    sd = sd - Math.floor(sd);
+    const yy = HZ + (vh - HZ) * (0.10 + sd * 0.85);
+    const xx = ((sd * 1.7 + (S.scroll * 0.00002)) % 1) * (vw + 300) - 150;
+    const rr2 = vh * (0.05 + sd * 0.12);
+    const pg = ctx.createRadialGradient(xx, yy, 1, xx, yy, rr2);
+    const dark = sd > 0.5;
+    pg.addColorStop(0, dark ? 'rgba(24,74,54,.10)' : 'rgba(236,255,240,.16)');
+    pg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = pg;
+    ctx.beginPath();
+    ctx.ellipse(xx, yy, rr2 * 1.6, rr2 * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 
   // 地平线下的沙滩带
   ctx.save();
@@ -2203,7 +2247,7 @@ function drawObstacles3D(){
     const dist = camDist(o.y);
     const x = camProjX(camXM(o.x), dist);
     const w = (o.w / LANE_UNIT) * CAM.laneM * CAM.ppm * s;
-    const h = w * (o.type === 'truck' ? 1.75 : 1.22);
+    const h = w * (o.type === 'truck' ? 1.75 : 1.02);
     if(w < 2) continue;
     ctx.save();
     const yaw = Math.max(-0.06, Math.min(0.06, (x - CAM.cx) / CAM.cx * 0.06));
@@ -2224,7 +2268,7 @@ function drawPlayers3D(vh){
     const dist = camDist(y);
     const x = camProjX(camXM(p.x), dist);
     const w = (p.car.w / LANE_UNIT) * CAM.laneM * CAM.ppm * s;
-    const h = w * 1.18;
+    const h = w * 0.76;
     const blink = p.inv > 0 && Math.floor(p.inv * 12) % 2 === 0;
     ctx.save();
     // 广角镜头带来的轻微偏转：离画面中线越远，车身越“斜”
@@ -2272,8 +2316,234 @@ function drawSpeedFx(vw, vh){
   ctx.restore();
 }
 
-/* 斜后视角的理想（车漆立体 + 车顶玻璃 + 贯穿尾灯辉光） */
+/* 统一车身骨架：透视顶面 + 后脸 + 贴地轮胎（3D 透视版） */
+function carBody3D(cx, cy, w, h, o){
+  const c = ctx;
+  const gy = cy + h * 0.46;
+  const roofY = gy - h;
+  const R = w / 2, bw = R * 1.01;
+  const c1 = o.c1, c2 = o.c2, c3 = o.c3;
+
+  // 顶面深度：用真实透视算车顶前缘，再收一点，避免过长的“大长脸”
+  const dR = Math.max(0, camDist(cy));
+  const sR = Math.max(0.06, camS(cy));
+  const sF = CAM.zNear / (CAM.zNear + dR + (o.lenM || 4.9));
+  const yFG = CAM.horizon + (CAM.baseY - CAM.horizon) * sF;
+  const topD = Math.max(h * 0.30, Math.min(h * 0.62, (gy - yFG) * 0.30));
+  const frontY = roofY - topD;
+  const halfF = bw * Math.max(0.54, Math.min(0.86, 0.58 + 0.28 * (sF / sR)));
+
+  // 硬影 + 接地暗部
+  c.fillStyle = THEME.shadow || 'rgba(18,42,38,.16)';
+  c.beginPath();
+  c.ellipse(cx + w * 0.08, gy + h * 0.01, bw * 1.16, h * 0.085, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(8,20,28,.30)';
+  c.beginPath();
+  c.ellipse(cx + w * 0.02, gy - h * 0.01, bw * 0.92, h * 0.052, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // ---- 顶面（车顶/引擎盖受光面）----
+  const topP = new Path2D();
+  topP.moveTo(cx - halfF * 0.92, frontY + h * 0.02);
+  topP.quadraticCurveTo(cx, frontY - h * 0.035, cx + halfF * 0.92, frontY + h * 0.02);
+  topP.lineTo(cx + bw * 0.90, roofY + h * 0.01);
+  topP.lineTo(cx - bw * 0.90, roofY + h * 0.01);
+  topP.closePath();
+  const tg = c.createLinearGradient(0, frontY, 0, roofY + h * 0.02);
+  tg.addColorStop(0, c3);
+  tg.addColorStop(0.55, c2);
+  tg.addColorStop(1, c2);
+  c.fillStyle = tg;
+  c.fill(topP);
+  // 顶面左侧接光、右侧略暗
+  c.save();
+  c.clip(topP);
+  const tlg = c.createLinearGradient(cx - bw, 0, cx + bw, 0);
+  tlg.addColorStop(0, 'rgba(255,255,255,.34)');
+  tlg.addColorStop(0.45, 'rgba(255,255,255,.04)');
+  tlg.addColorStop(1, 'rgba(10,22,32,.22)');
+  c.fillStyle = tlg;
+  c.fillRect(cx - bw * 1.3, frontY - h * 0.1, bw * 2.6, topD + h * 0.2);
+  c.restore();
+
+  // 车顶玻璃（梯形，跟着顶面收缩）
+  const gTop = frontY + topD * 0.40, gBot = roofY + h * 0.015;
+  c.fillStyle = 'rgba(22,34,46,.92)';
+  c.beginPath();
+  c.moveTo(cx - halfF * 0.56, gTop);
+  c.lineTo(cx + halfF * 0.56, gTop);
+  c.lineTo(cx + bw * 0.52, gBot);
+  c.lineTo(cx - bw * 0.52, gBot);
+  c.closePath();
+  c.fill();
+  c.save();
+  c.globalAlpha = 0.22;
+  c.fillStyle = '#dcf0ff';
+  c.beginPath();
+  c.moveTo(cx - halfF * 0.50, gTop + h * 0.02);
+  c.lineTo(cx - halfF * 0.10, gTop + h * 0.02);
+  c.lineTo(cx - bw * 0.18, gBot - h * 0.015);
+  c.lineTo(cx - bw * 0.46, gBot - h * 0.015);
+  c.closePath();
+  c.fill();
+  c.restore();
+  // 车顶前缘高光（车漆边）
+  c.strokeStyle = 'rgba(255,255,255,.55)';
+  c.lineWidth = Math.max(1, h * 0.012);
+  c.beginPath();
+  c.moveTo(cx - halfF * 0.92, frontY + h * 0.02);
+  c.quadraticCurveTo(cx, frontY - h * 0.035, cx + halfF * 0.92, frontY + h * 0.02);
+  c.stroke();
+  // 激光雷达
+  if(o.lidar){
+    c.fillStyle = '#0a1119';
+    c.beginPath();
+    c.ellipse(cx, frontY + h * 0.015, w * 0.05, h * 0.022, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  // ---- 后脸 ----
+  const bodyP = new Path2D();
+  bodyP.moveTo(cx - bw * 0.99, gy - h * 0.09);
+  bodyP.quadraticCurveTo(cx - bw * 1.02, gy - h * 0.44, cx - bw * 0.94, roofY + h * 0.15);
+  bodyP.quadraticCurveTo(cx - bw * 0.90, roofY + h * 0.01, cx - bw * 0.74, roofY + h * 0.01);
+  bodyP.lineTo(cx + bw * 0.74, roofY + h * 0.01);
+  bodyP.quadraticCurveTo(cx + bw * 0.90, roofY + h * 0.01, cx + bw * 0.94, roofY + h * 0.15);
+  bodyP.quadraticCurveTo(cx + bw * 1.02, gy - h * 0.44, cx + bw * 0.99, gy - h * 0.09);
+  bodyP.quadraticCurveTo(cx + bw * 0.92, gy - h * 0.005, cx + bw * 0.68, gy - h * 0.005);
+  bodyP.lineTo(cx - bw * 0.68, gy - h * 0.005);
+  bodyP.quadraticCurveTo(cx - bw * 0.92, gy - h * 0.005, cx - bw * 0.99, gy - h * 0.09);
+  bodyP.closePath();
+
+  const hg = c.createLinearGradient(cx - bw, 0, cx + bw, 0);
+  hg.addColorStop(0, c3);
+  hg.addColorStop(0.26, c2);
+  hg.addColorStop(0.66, c2);
+  hg.addColorStop(1, c1);
+  c.fillStyle = hg;
+  c.fill(bodyP);
+  c.save();
+  c.clip(bodyP);
+  const vg = c.createLinearGradient(0, roofY, 0, gy);
+  vg.addColorStop(0, 'rgba(255,255,255,.16)');
+  vg.addColorStop(0.35, 'rgba(255,255,255,.03)');
+  vg.addColorStop(0.80, 'rgba(6,18,28,.12)');
+  vg.addColorStop(1, 'rgba(6,18,28,.40)');
+  c.fillStyle = vg;
+  c.fillRect(cx - bw * 1.2, roofY - 4, bw * 2.4, h + 8);
+  c.restore();
+
+  // 后窗
+  const wTop = roofY + h * 0.15, wBot = roofY + h * 0.47;
+  c.fillStyle = 'rgba(40,58,76,.96)';
+  c.beginPath();
+  c.moveTo(cx - bw * 0.60, wTop);
+  c.lineTo(cx + bw * 0.60, wTop);
+  c.lineTo(cx + bw * 0.70, wBot);
+  c.lineTo(cx - bw * 0.70, wBot);
+  c.closePath();
+  c.fill();
+  c.save();
+  c.globalAlpha = 0.26;
+  c.fillStyle = '#e8f6ff';
+  c.beginPath();
+  c.moveTo(cx - bw * 0.54, wTop + h * 0.02);
+  c.lineTo(cx - bw * 0.16, wTop + h * 0.02);
+  c.lineTo(cx - bw * 0.30, wBot - h * 0.03);
+  c.lineTo(cx - bw * 0.62, wBot - h * 0.03);
+  c.closePath();
+  c.fill();
+  c.restore();
+  // 后窗下沿的车漆线
+  c.fillStyle = c2;
+  rr(c, cx - bw * 0.72, wBot + h * 0.005, bw * 1.44, h * 0.026, h * 0.012);
+  c.fill();
+
+  // 尾灯
+  c.save();
+  c.shadowColor = 'rgba(255,58,84,.95)';
+  c.shadowBlur = w * 0.30;
+  c.fillStyle = '#ff3a4e';
+  rr(c, cx - bw * 0.78, gy - h * 0.40, w * 0.78, h * 0.045, h * 0.022);
+  c.fill();
+  c.restore();
+  c.fillStyle = 'rgba(255,228,234,.9)';
+  rr(c, cx - bw * 0.72, gy - h * 0.388, w * 0.72, h * 0.014, h * 0.007);
+  c.fill();
+  // 尾灯地面反光
+  const gl = c.createRadialGradient(cx, gy - h * 0.20, 1, cx, gy - h * 0.20, w * 0.55);
+  gl.addColorStop(0, 'rgba(255,70,90,.20)');
+  gl.addColorStop(1, 'rgba(255,70,90,0)');
+  c.fillStyle = gl;
+  c.beginPath();
+  c.ellipse(cx, gy - h * 0.16, w * 0.52, h * 0.10, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // 保险杠 / 牌照
+  c.fillStyle = 'rgba(16,26,36,.55)';
+  rr(c, cx - bw * 0.80, gy - h * 0.15, w * 0.80, h * 0.075, h * 0.030);
+  c.fill();
+  if(o.plate){
+    c.fillStyle = 'rgba(255,255,255,.34)';
+    rr(c, cx - w * 0.11, gy - h * 0.138, w * 0.22, h * 0.052, h * 0.014);
+    c.fill();
+  }
+  c.fillStyle = 'rgba(10,18,26,.40)';
+  rr(c, cx - bw * 0.34, gy - h * 0.052, w * 0.34, h * 0.030, h * 0.012);
+  c.fill();
+
+  // 轮胎（贴在接地线两侧，做出“压在地上”的接触）
+  for(const side of [-1, 1]){
+    const wx = cx + side * bw * 0.80;
+    c.fillStyle = '#10161d';
+    rr(c, wx - w * 0.058, gy - h * 0.20, w * 0.116, h * 0.215, w * 0.040);
+    c.fill();
+    c.fillStyle = 'rgba(190,206,220,.55)';
+    rr(c, wx - w * 0.030, gy - h * 0.165, w * 0.060, h * 0.105, w * 0.026);
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,.14)';
+    rr(c, wx - w * 0.052, gy - h * 0.192, w * 0.104, h * 0.022, w * 0.010);
+    c.fill();
+  }
+
+  // 后视镜（只在车宽较大时出现，避免小图糊成一坨）
+  if(w > 60){
+    for(const side of [-1, 1]){
+      c.fillStyle = c1;
+      rr(c, cx + side * bw * 0.96 - (side > 0 ? 0 : w * 0.075), roofY + h * 0.16, w * 0.075, h * 0.045, w * 0.024);
+      c.fill();
+    }
+  }
+  c.restore();
+}
+
+/* 斜后视角的理想（透视顶面 + 后脸 + 贴地轮胎） */
 function drawLiCar3D(cx, cy, w, h, car){
+  carBody3D(cx, cy, w, h, {
+    c1: car.c1, c2: car.c2, c3: car.c3,
+    lidar: true, plate: !car.mega,
+    lenM: car.mega ? 5.3 : 4.9
+  });
+  // 星环日行灯：车头顶端的暖光，只露一线
+  const c = ctx;
+  const gy = cy + h * 0.46, roofY = gy - h;
+  const dR = Math.max(0, camDist(cy));
+  const sR = Math.max(0.06, camS(cy));
+  const sF = CAM.zNear / (CAM.zNear + dR + (car.mega ? 5.3 : 4.9));
+  const yFG = CAM.horizon + (CAM.baseY - CAM.horizon) * sF;
+  const topD = Math.max(h * 0.20, Math.min(h * 0.46, (gy - yFG) * 0.20));
+  c.save();
+  c.globalAlpha = 0.62;
+  c.shadowColor = 'rgba(255,242,180,.95)';
+  c.shadowBlur = w * 0.26;
+  c.fillStyle = '#fffbdc';
+  rr(c, cx - w * 0.20, roofY - topD + h * 0.025, w * 0.40, h * 0.016, h * 0.008);
+  c.fill();
+  c.restore();
+}
+
+function drawLiCar3DFlat(cx, cy, w, h, car){
   const c = ctx;
   const R = w / 2;
   const mega = !!car.mega;
@@ -2694,8 +2964,29 @@ function drawLiCar3DOld(cx, cy, w, h, car){
   c.restore();
 }
 
-/* 斜后视角的社会车辆 */
+/* 颜色明暗（用于社会车辆的车漆层次） */
+function shadeHex(hex, k){
+  try{
+    const h = hex.replace('#', '');
+    const n = h.length === 3 ? h.split('').map(x => x + x).join('') : h;
+    let r = parseInt(n.slice(0, 2), 16), g = parseInt(n.slice(2, 4), 16), b = parseInt(n.slice(4, 6), 16);
+    const f = (v) => Math.max(0, Math.min(255, Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k))));
+    return 'rgb(' + f(r) + ',' + f(g) + ',' + f(b) + ')';
+  }catch(e){ return hex; }
+}
+
+/* 斜后视角的社会车辆（同骨架，纯色车漆） */
 function drawTraffic3D(cx, cy, w, h, color){
+  carBody3D(cx, cy, w, h, {
+    c1: shadeHex(color, -0.22),
+    c2: color,
+    c3: shadeHex(color, 0.16),
+    lenM: 4.6, plate: false, lidar: false
+  });
+}
+
+/* 旧版社会车辆绘制（同骨架前的实现，保留作对照） */
+function drawTraffic3DFlat(cx, cy, w, h, color){
   const c = ctx;
   const R = w / 2;
   const t = cy - h * 0.48, b = cy + h * 0.44;
