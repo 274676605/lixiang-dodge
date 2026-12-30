@@ -697,6 +697,7 @@ function beep(f0, f1, dur, type, vol){
   }catch(e){ /* 忽略 */ }
 }
 function syncAudio(){
+  if(NET.role === 'client'){ try{ bgm.pause(); }catch(e){} return; }
   try{
     const want = META.soundOn && audioOn && !document.hidden && S.mode !== 'paused'
       && (S.mode === 'playing' || S.mode === 'title' || S.mode === 'over' || S.mode === 'select');
@@ -717,7 +718,9 @@ function measure(){
     offY = (ih - vh * scale) / 2;
   }
   const aspect = vw / vh;
-  const lanes = aspect >= 2.05 ? 6 : 4;
+  let lanes = aspect >= 2.05 ? 6 : 4;
+  // 跨屏模式：副驾端跟随主机的车道数，保证两块屏场地一致
+  if(NET.role === 'client' && NET.hostLanes) lanes = NET.hostLanes;
   const laneW = Math.min(vw * 0.150, vh * 0.215);
   const roadW = laneW * lanes;
   const u = laneW / LANE_UNIT;
@@ -1024,6 +1027,7 @@ function addBurst(x, y, color, n){
 }
 
 function update(dt){
+  if(NET.role === 'client') return;   // 副驾端不跑物理，只做显示
   if(S.mode !== 'playing') return;
   const viewH = G.viewH;
   S.elapsed += dt;
@@ -1337,9 +1341,11 @@ function loop(ts){
   dt = Math.min(dt, 0.05);
 
   pollPads();
+  netClientTick(dt, ts);
   update(dt);
   render();
   updateHUD();
+  netBroadcast(ts);
 
   S.rafId = requestAnimationFrame(loop);
 }
@@ -1378,6 +1384,7 @@ function refreshTitle(){
   $('resumeBtn').classList.toggle('is-hidden', !savedSnapshot);
 }
 function pauseGame(){
+  if(NET.role === 'client') return;
   if(S.mode !== 'playing') return;
   S.mode = 'paused';
   for(const p of S.players) p.touchX = null;
@@ -1396,6 +1403,7 @@ function resumeGame(){
   syncAudio();
 }
 function saveSnapshot(){
+  if(NET.role === 'client') return;
   if(S.two || !S.players[0]) return;
   const p = S.players[0];
   if(!p.alive) return;
@@ -1547,6 +1555,11 @@ function confirmCarSelect(){
 /* ================= 输入：键盘 ================= */
 window.addEventListener('keydown', (e) => {
   const k = e.key;
+  if(NET.role === 'client'){
+    if(k === 'a' || k === 'A' || k === 'ArrowLeft'){ NET.keyDir = -1; e.preventDefault(); }
+    else if(k === 'd' || k === 'D' || k === 'ArrowRight'){ NET.keyDir = 1; e.preventDefault(); }
+    return;
+  }
   if(k === 'Escape'){
     if(S.mode === 'playing') pauseGame();
     else if(S.mode === 'paused') resumeGame();
@@ -1569,6 +1582,10 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => {
   const k = e.key;
+  if(NET.role === 'client'){
+    if(k === 'a' || k === 'A' || k === 'ArrowLeft' || k === 'd' || k === 'D' || k === 'ArrowRight') NET.keyDir = 0;
+    return;
+  }
   if(k === 'a' || k === 'A') KEYS.p1L = false;
   if(k === 'd' || k === 'D') KEYS.p1R = false;
   if(k === 'ArrowLeft'){ KEYS.p2L = false; KEYS.p1L = false; }
@@ -1589,6 +1606,7 @@ function playerForPointer(){
   return -1;
 }
 canvas.addEventListener('pointerdown', (e) => {
+  if(NET.role === 'client'){ netPointer(e, true); return; }
   if(S.mode !== 'playing') return;
   unlockAudio();
   const idx = playerForPointer();
@@ -1605,6 +1623,7 @@ canvas.addEventListener('pointerdown', (e) => {
 }, { passive:false });
 
 canvas.addEventListener('pointermove', (e) => {
+  if(NET.role === 'client'){ netPointer(e, false); return; }
   if(S.mode !== 'playing') return;
   const idx = POINTERS.get(e.pointerId);
   if(idx === undefined) return;
@@ -1615,6 +1634,7 @@ canvas.addEventListener('pointermove', (e) => {
 }, { passive:false });
 
 function releasePointer(e){
+  if(NET.role === 'client'){ NET.ctrlActive = false; return; }
   const idx = POINTERS.get(e.pointerId);
   if(idx === undefined) return;
   POINTERS.delete(e.pointerId);
@@ -1837,6 +1857,303 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => { try{ saveSnapshot(); }catch(e){} });
 window.addEventListener('beforeunload', () => { try{ saveSnapshot(); }catch(e){} });
 
+/* ================= 跨屏对战：同一台车机开两个窗口 ================= */
+/* 第一个窗口当主机（跑物理、出画面），第二个窗口自动变成副驾端，
+   只负责接收画面 + 把触摸/键盘/手柄的方向发给主机。
+   两个窗口同一个浏览器内核，用 BroadcastChannel 互通，不需要联网、不需要服务器。 */
+const NET = {
+  role: 'undecided',   // undecided | host | client
+  ch: null,
+  peer: false,         // 主机是否已有副驾端接入
+  hostLanes: 0,        // 主机车道数
+  hostVH: 0,           // 主机纵向可视范围（用于换算障碍位置）
+  ctrlX: 0,            // 副驾端当前目标横向位置（车道坐标）
+  ctrlActive: false,
+  keyDir: 0,
+  lastInput: 0,
+  lastSend: 0,
+  lastMsg: 0,
+  lastJoin: 0,
+  heard: false,        // 副驾端是否已经和主机对上话
+  bar: null,
+  barText: ''
+};
+const NET_CHANNEL = 'liHighwayDodge.crossScreen.v1';
+
+function netPost(msg){
+  if(!NET.ch) return;
+  try{ NET.ch.postMessage(msg); }catch(e){ /* 忽略 */ }
+}
+
+function netDevNow(){
+  return (window.performance && performance.now) ? performance.now() : Date.now();
+}
+
+/* ---------- 角色判定 ---------- */
+function netInit(){
+  const q = new URLSearchParams(location.search || '');
+  const forced = (q.get('role') || '').toLowerCase();
+  if(typeof BroadcastChannel !== 'undefined'){
+    try{ NET.ch = new BroadcastChannel(NET_CHANNEL); }catch(e){ NET.ch = null; }
+  }
+  if(NET.ch) NET.ch.onmessage = netOnMessage;
+
+  if(forced === 'client'){ netBecomeClient(); return; }
+  if(forced === 'host'){ netBecomeHost(); return; }
+  if(!NET.ch){ netBecomeHost(); return; }
+
+  // 先问一句：已经有主机在跑吗？
+  netPost({ t:'probe' });
+  setTimeout(() => {
+    if(NET.role !== 'undecided') return;
+    netBecomeHost();
+  }, 280);
+}
+
+function netBecomeHost(){
+  if(NET.role === 'host') return;
+  NET.role = 'host';
+  netAddCrossTip();
+}
+
+function netBecomeClient(){
+  if(NET.role === 'client') return;
+  NET.role = 'client';
+  NET.heard = false;
+  ['titleScreen','pauseScreen','overScreen','carModal','helpModal'].forEach(id => {
+    const el = $(id); if(el) el.classList.add('is-hidden');
+  });
+  showScreen('none');
+  hudP1.classList.add('is-hidden');
+  hudP2.classList.remove('is-hidden');
+  pauseBtn.classList.add('is-hidden');
+  soundBtn.classList.add('is-hidden');
+  coachTip.classList.remove('show');
+  portraitHint.classList.remove('show');
+  S.mode = 'link';
+  S.two = true;
+  S.players = []; S.obstacles = []; S.pickups = []; S.particles = [];
+  lastHud = {};
+  try{ bgm.pause(); }catch(e){}
+  netBar('正在连接主机…', 'wait');
+  netPost({ t:'join' });
+  NET.lastJoin = netDevNow();
+  S.lastTs = 0;
+  ensureLoop();
+}
+
+// 副驾端已经和主机对上话：把 UI 从“连接中”切成“等主机开局”
+function netHeard(){
+  NET.heard = true;
+  if(S.mode === 'link'){
+    const hud2 = hudP2;
+    if(hud2) hud2.classList.add('is-hidden');
+    netBar('已连接主机 · 等主机选「双人对战」', 'wait');
+  }
+}
+
+function netAddCrossTip(){
+  const host = $('titleScreen');
+  if(!host || $('crossTip')) return;
+  const p = document.createElement('p');
+  p.id = 'crossTip';
+  p.style.cssText = 'margin:14px auto 0;max-width:520px;font-size:13px;line-height:1.6;color:#8fb3c9;';
+  p.textContent = '两块屏对战：在另一个窗口再打开本页，它会自动变成副驾端，主机不变。';
+  host.appendChild(p);
+}
+
+/* ---------- 消息 ---------- */
+function netOnMessage(ev){
+  const d = ev && ev.data;
+  if(!d || typeof d !== 'object') return;
+
+  if(d.t === 'here' && NET.role === 'undecided'){ netBecomeClient(); return; }
+  if(d.t === 'hello'){ if(NET.role === 'client') netHeard(); return; }
+  if(d.t === 'state'){ if(NET.role === 'client') netApply(d); return; }
+
+  if(NET.role !== 'host') return;
+  if(d.t === 'probe'){ netPost({ t:'here' }); return; }
+  if(d.t === 'join'){
+    netPost({ t:'hello' });
+    if(!NET.peer){
+      NET.peer = true;
+      toast('副驾端已接入：选「双人对战」，另一块屏就能操控 P2', 4800);
+    }
+    return;
+  }
+  if(d.t === 'input'){
+    const p = S.players[1];
+    if(p && p.alive){ p.touchX = clamp(d.x, p.minX, p.maxX); p.hasTouch = true; }
+    return;
+  }
+  if(d.t === 'bye'){ NET.peer = false; return; }
+}
+
+/* ---------- 主机：打包并下发 ---------- */
+function netPack(){
+  return {
+    t:'state', ts: Date.now(),
+    mode: S.mode, two: S.two, lanes: G.lanes, vh: Math.round(G.viewH),
+    sp: Math.round(S.speed), sc: Math.round(S.scroll),
+    sh: Math.round(S.shake * 100) / 100, fl: Math.round(S.flash * 100) / 100,
+    p: S.players.map(p => ({
+      i: p.idx, c: p.car.id, x: Math.round(p.x * 1000) / 1000,
+      l: p.lives, k: p.coins, s: Math.floor(p.score), a: p.alive ? 1 : 0,
+      inv: Math.round((p.inv || 0) * 10) / 10
+    })),
+    o: S.obstacles.map(o => ({
+      x: Math.round(o.x * 1000) / 1000, y: Math.round(o.y),
+      w: o.w, h: o.h, ty: o.type, c: o.color
+    })),
+    u: S.pickups.map(c => ({
+      x: Math.round(c.x * 1000) / 1000, y: Math.round(c.y), ph: Math.round(c.phase * 100) / 100
+    }))
+  };
+}
+
+function netBroadcast(ts){
+  if(NET.role !== 'host' || !NET.ch) return;
+  if(ts - NET.lastSend < 45) return;
+  NET.lastSend = ts;
+  netPost(netPack());
+}
+
+/* ---------- 副驾端：接收并显示 ---------- */
+function netApply(d){
+  NET.lastMsg = netDevNow();
+  if(NET.role === 'client' && !NET.heard) netHeard();
+  if(d.lanes && d.lanes !== NET.hostLanes){
+    NET.hostLanes = d.lanes;
+    measure();
+  }
+  NET.hostVH = d.vh || NET.hostVH || G.viewH;
+  const k = NET.hostVH ? (G.viewH / NET.hostVH) : 1;   // 两块屏比例不同时换算纵向位置
+
+  S.two = !!d.two;
+  S.speed = d.sp || S.speed;
+  S.scroll = d.sc || 0;
+  S.shake = d.sh || 0;
+  S.flash = d.fl || 0;
+  S.mode = d.mode === 'playing' ? 'playing'
+        : d.mode === 'paused' ? 'paused'
+        : d.mode === 'over' ? 'over' : 'link';
+
+  const prev = S.players;
+  S.players = (d.p || []).map((pp, i) => {
+    const base = makePlayer(pp.i, pp.c);
+    base.x = pp.x;
+    base.lives = pp.l;
+    base.coins = pp.k;
+    base.score = pp.s;
+    base.alive = !!pp.a;
+    base.inv = pp.inv || 0;
+    if(prev[i]) base.dist = prev[i].dist;
+    return base;
+  });
+  S.obstacles = (d.o || []).map(o => ({ x:o.x, y:o.y * k, w:o.w, h:o.h, type:o.ty, color:o.c }));
+  S.pickups = (d.u || []).map(c => ({ x:c.x, y:c.y * k, phase:c.ph, dead:false }));
+
+  // 观感对齐：主机那边掉血/吃能量，这边也冒一次火花
+  for(let i = 0; i < S.players.length; i++){
+    const a = prev[i], b = S.players[i];
+    if(!a || !b) continue;
+    const px = G.roadLeft + b.x * G.laneW, py = G.viewH * b.yFrac * G.u;
+    if(b.lives < a.lives) addBurst(px, py, '#ff6b4a', 14);
+    if(b.coins > a.coins) addBurst(px, py, '#ffd23f', 8);
+  }
+
+  netBarForMode();
+}
+
+function netBarForMode(){
+  const hud2 = hudP2;
+  if(S.mode === 'playing'){
+    if(hud2) hud2.classList.remove('is-hidden');
+    const p2 = S.players[1];
+    netBar(p2 ? ('副驾端 · 你操控 P2（' + p2.car.name + '）') : '副驾端 · 正在同步', 'play');
+  }else if(S.mode === 'paused'){
+    if(hud2) hud2.classList.remove('is-hidden');
+    netBar('主机已暂停，等它继续', 'wait');
+  }else if(S.mode === 'over'){
+    if(hud2) hud2.classList.remove('is-hidden');
+    const p1 = S.players[0], p2 = S.players[1];
+    const s1 = p1 ? Math.floor(p1.score) : 0, s2 = p2 ? Math.floor(p2.score) : 0;
+    netBar('本局结束 · P1 ' + s1 + ' : ' + s2 + ' P2' + (s1 === s2 ? '（平局）' : (s1 > s2 ? '（P1 胜）' : '（P2 胜）')), 'over');
+  }else{
+    // 副驾端在主机回主页/选车时归零并隐藏计分板，避免残留上一局数字
+    if(hud2) hud2.classList.add('is-hidden');
+    p2ScoreEl.textContent = '0';
+    p2CoinEl.textContent = '0';
+    renderHearts(p2HeartsEl, 3);
+    lastHud = {};
+    netBar('已连接主机 · 等主机选「双人对战」', 'wait');
+  }
+}
+
+function netBar(text, kind){
+  if(NET.role !== 'client') return;
+  if(!NET.bar){
+    const el = document.createElement('div');
+    el.id = 'linkBar';
+    el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:70;'
+      + 'padding:9px 20px;border-radius:999px;text-align:center;max-width:88vw;pointer-events:none;'
+      + 'font:600 15px/1.4 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;'
+      + 'background:rgba(10,22,32,.86);border:1px solid rgba(110,190,255,.45);color:#e8f4ff;'
+      + 'box-shadow:0 6px 22px rgba(0,0,0,.35);transition:opacity .25s;';
+    document.body.appendChild(el);
+    NET.bar = el;
+  }
+  if(NET.barText === text) return;
+  NET.barText = text;
+  NET.bar.textContent = text;
+  NET.bar.style.borderColor = kind === 'play' ? 'rgba(94,214,255,.55)'
+    : kind === 'over' ? 'rgba(255,164,74,.6)' : 'rgba(255,205,86,.5)';
+}
+
+/* ---------- 副驾端：输入 ---------- */
+function netPointer(e, down){
+  if(S.mode !== 'playing' && down) return;
+  if(down){
+    NET.ctrlActive = true;
+    try{ e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); }catch(err){}
+  }
+  if(!NET.ctrlActive) return;
+  if(!down) e.preventDefault();
+  NET.ctrlX = clamp(toLane(e.clientX), 0.15, Math.max(0.2, G.lanes - 0.15));
+}
+
+function netClientTick(dt, ts){
+  if(NET.role !== 'client') return;
+  // 还没连上就一直重发接入请求（先开副驾端、后开主机也能自动接上）
+  if(!NET.heard){
+    if(netDevNow() - NET.lastJoin > 1200){
+      NET.lastJoin = netDevNow();
+      netPost({ t:'join' });
+    }
+    return;
+  }
+  // 主机数据断了要给出反馈，别让人对着一动不动的画面猜
+  if(NET.lastMsg && netDevNow() - NET.lastMsg > 3000 && S.mode !== 'link'){
+    S.mode = 'link';
+    netBar('主机没数据了，重新打开主机窗口试试', 'wait');
+  }
+  if(S.mode !== 'playing') return;
+
+  let dir = NET.keyDir;
+  const padX = PADS.x[0] || 0;
+  if(Math.abs(padX) > 0.18) dir = Math.sign(padX);
+
+  if(dir !== 0){
+    if(!NET.ctrlX) NET.ctrlX = G.lanes / 2;
+    NET.ctrlX = clamp(NET.ctrlX + dir * STEER_SPEED * dt, 0.15, Math.max(0.2, G.lanes - 0.15));
+  }
+  if(!NET.ctrlActive && dir === 0) return;
+
+  if(ts - NET.lastInput < 33) return;
+  NET.lastInput = ts;
+  netPost({ t:'input', x: NET.ctrlX });
+}
+
 /* ================= 启动 ================= */
 loadMeta();
 soundBtn.setAttribute('aria-pressed', META.soundOn ? 'true' : 'false');
@@ -1845,6 +2162,7 @@ initAudio();
 onResize();
 updateFsUI();
 goTitle();
+netInit();
 ensureLoop();
 
 // 首次交互解锁音频
