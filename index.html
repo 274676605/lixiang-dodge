@@ -524,11 +524,11 @@ const THEME_PARTS = {
   },
   light: {
     ground1:'#eaf8f0', ground2:'#cfe9dc',
-    road1:'#b4c3cb', road2:'#8da0ab',
+    road1:'#a6adad', road2:'#87908f',
     curb:'#ffab1f', curbEdge:'#d9870c', curbShadow:'rgba(30,52,60,.20)',
     dash:'#ffffff',
-    tree1:'#2f9a63', tree2:'#1b7a4c', tree3:'#6ccb90',
-    grass1:'#5fbe86', grass2:'#3f9e6b',
+    tree1:'#2f9a63', tree2:'#1b7a4c', tree3:'#7ad79c',
+    grass1:'#4fb07a', grass2:'#2e8659',
     coin:'#ffc62e', coinEdge:'#fff6c9',
     shadow:'rgba(24,58,44,.15)', contact:'rgba(24,58,44,.20)',
     sky1:'#6cc4ea', sky2:'#a9e0f4', sea:'#159fcb', sea2:'#6fd0e8',
@@ -585,7 +585,7 @@ const fullscreenBtn = $('fullscreenBtn');
 const fsLabel = $('fsLabel');
 
 /* ================= 状态 ================= */
-const G = { iw:0, ih:0, vw:0, vh:0, scale:1, offX:0, offY:0, laneW:0, roadW:0, roadLeft:0, u:1, viewH:0, portrait:false, lanes:4, dpr:1 };
+const G = { iw:0, ih:0, vw:0, vh:0, scale:1, offX:0, offY:0, laneW:0, roadW:0, roadLeft:0, u:1, viewH:0, portrait:false, lanes:4, dpr:1, dof:true };
 
 const S = {
   mode:'title',           // title | select | playing | paused | over | help
@@ -1448,7 +1448,7 @@ function renderLegacy(){
     const w = p.car.w * g.u, h = p.car.h * g.u;
     const blink = p.inv > 0 && Math.floor(p.inv * 12) % 2 === 0;
     ctx.save();
-    if(blink) ctx.globalAlpha = 0.45;
+    if(blink) ctx.globalAlpha = 0.74;
     drawLiCar(ctx, px, py, w, h, p.car, { halo: P_COLORS[p.idx] });
     ctx.restore();
   }
@@ -1477,6 +1477,7 @@ function renderLegacy(){
     vg.addColorStop(1, 'rgba(8,24,32,' + THEME.vignette + ')');
     ctx.fillStyle = vg;
     ctx.fillRect(-20, -20, vw + 40, vh + 40);
+
   }
 
   // 受击闪红
@@ -1494,13 +1495,13 @@ function ensureGrain(){
   if(grainPattern) return grainPattern;
   try{
     const s = document.createElement('canvas');
-    s.width = 96; s.height = 96;
+    s.width = 192; s.height = 192;
     const c2 = s.getContext('2d');
-    const img = c2.createImageData(96, 96);
+    const img = c2.createImageData(192, 192);
     for(let i = 0; i < img.data.length; i += 4){
-      const v = 190 + Math.random() * 65;
+      const v = 176 + Math.random() * 80;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-      img.data[i + 3] = Math.random() < 0.55 ? 26 : 0;
+      img.data[i + 3] = Math.random() < 0.42 ? 16 : 0;
     }
     c2.putImageData(img, 0, 0);
     grainPattern = ctx.createPattern(s, 'repeat');
@@ -1695,6 +1696,8 @@ function drawGrade(vw, vh){
   c.fillRect(-20, -20, vw + 40, vh + 40);
   c.restore();
 
+  // （饱和度改由配色本身承担，这里不再用 saturation 混合，避免灰色路面被染色）
+
   // 阳光 bloom（加光叠加，只铺在画面上半部分）
   c.save();
   try{ c.globalCompositeOperation = 'lighter'; }catch(e){}
@@ -1793,19 +1796,20 @@ function drawSky3D(vw, vh){
   ctx.fillStyle = sea;
   ctx.fillRect(-90, HZ - seaH, vw + 180, seaH + 5);
 
-  // 浪花
+  // 浪花（贴在海面的细碎反光，别抢天空）
   ctx.save();
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = 0.20;
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1, vh * 0.0022);
-  for(let i = 0; i < 7; i++){
-    const yy = HZ - seaH * (0.12 + i * 0.13);
-    const wob = Math.sin(S.scroll * 0.0015 + i * 1.7) * 2;
+  ctx.lineWidth = Math.max(1, vh * 0.0016);
+  for(let i = 0; i < 6; i++){
+    const yy = HZ - seaH * (0.16 + i * 0.14);
+    const wob = Math.sin(S.scroll * 0.0015 + i * 1.7) * 1.6;
     ctx.beginPath();
-    ctx.moveTo(vw * (0.02 + i * 0.015), yy + wob);
-    ctx.lineTo(vw * (0.30 + i * 0.04), yy + wob);
-    ctx.moveTo(vw * (0.58 + i * 0.02), yy + wob + 1.5);
-    ctx.lineTo(vw * (0.94 - i * 0.015), yy + wob + 1.5);
+    for(let k = 0; k <= 6; k++){
+      const xx = vw * (k / 6);
+      const yk = yy + wob + Math.sin(k * 1.3 + i) * 1.2;
+      if(k === 0) ctx.moveTo(xx, yk); else ctx.lineTo(xx, yk);
+    }
     ctx.stroke();
   }
   ctx.restore();
@@ -1817,22 +1821,67 @@ function drawSky3D(vw, vh){
   ctx.fillStyle = gd;
   ctx.fillRect(-90, HZ + 2, vw + 180, vh - HZ + 90);
 
-  // 草地上的明暗斑块（随里程缓慢移动，破掉平涂感）
+  // 草地上的明暗斑块（压扁的径向渐变，边缘完全消隐，不会出现色块边界）
   ctx.save();
-  for(let i = 0; i < 7; i++){
+  for(let i = 0; i < 9; i++){
     let sd = Math.sin(i * 7.312 + 3.7) * 9898.13;
     sd = sd - Math.floor(sd);
-    const yy = HZ + (vh - HZ) * (0.10 + sd * 0.85);
-    const xx = ((sd * 1.7 + (S.scroll * 0.00002)) % 1) * (vw + 300) - 150;
-    const rr2 = vh * (0.05 + sd * 0.12);
-    const pg = ctx.createRadialGradient(xx, yy, 1, xx, yy, rr2);
-    const dark = sd > 0.5;
-    pg.addColorStop(0, dark ? 'rgba(24,74,54,.10)' : 'rgba(236,255,240,.16)');
+    let sd2 = Math.sin(i * 31.77 + 1.3) * 5218.71;
+    sd2 = sd2 - Math.floor(sd2);
+    const yy = HZ + (vh - HZ) * (0.08 + sd * 0.88);
+    const xx = ((sd2 * 1.3 + (S.scroll * 0.00002) * (0.6 + sd2)) % 1) * (vw + 360) - 180;
+    const rr2 = vh * (0.06 + sd * 0.13);
+    const dark = sd > 0.48;
+    ctx.save();
+    ctx.translate(xx, yy);
+    ctx.scale(1.9, 0.55);
+    const pg = ctx.createRadialGradient(0, 0, rr2 * 0.02, 0, 0, rr2);
+    pg.addColorStop(0, dark ? 'rgba(22,72,52,.13)' : 'rgba(240,255,232,.15)');
+    pg.addColorStop(0.45, dark ? 'rgba(22,72,52,.07)' : 'rgba(240,255,232,.07)');
     pg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.ellipse(xx, yy, rr2 * 1.6, rr2 * 0.55, 0, 0, Math.PI * 2);
+    ctx.arc(0, 0, rr2, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // 草地上的日光：远景压暗一层 + 近景暖光，草地立刻有纵深
+  ctx.save();
+  const gl = ctx.createLinearGradient(0, HZ, 0, vh);
+  gl.addColorStop(0, 'rgba(18,78,54,.34)');
+  gl.addColorStop(0.16, 'rgba(18,78,54,.02)');
+  gl.addColorStop(1, 'rgba(255,232,160,.12)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(-90, HZ + 2, vw + 180, vh - HZ + 90);
+  const warm = ctx.createRadialGradient(vw * 0.22, HZ + (vh - HZ) * 0.55, 10, vw * 0.22, HZ + (vh - HZ) * 0.55, vw * 0.60);
+  warm.addColorStop(0, 'rgba(255,244,196,.16)');
+  warm.addColorStop(1, 'rgba(255,244,196,0)');
+  ctx.fillStyle = warm;
+  ctx.fillRect(-90, HZ + 2, vw + 180, vh - HZ + 90);
+  ctx.restore();
+
+  // 近景草簇：给草地一点真实的纹理起伏（远处自动变小变淡）
+  ctx.save();
+  ctx.lineCap = 'round';
+  for(let i = 0; i < 110; i++){
+    let h1 = Math.sin(i * 12.9898) * 43758.5453; h1 = h1 - Math.floor(h1);
+    let h2 = Math.sin(i * 78.233) * 12345.678; h2 = h2 - Math.floor(h2);
+    const tt = Math.pow(h1, 0.62);
+    const yy = HZ + 6 + tt * (vh - HZ);
+    const xx = h2 * vw;
+    const sc = 0.22 + tt * 1.15;
+    ctx.strokeStyle = 'rgba(18,84,56,' + (0.10 + 0.20 * tt).toFixed(3) + ')';
+    ctx.lineWidth = Math.max(0.6, 1.5 * sc);
+    ctx.beginPath();
+    ctx.moveTo(xx, yy);
+    ctx.quadraticCurveTo(xx - 3 * sc, yy - 4 * sc, xx - 4.5 * sc, yy - 9 * sc);
+    ctx.moveTo(xx, yy);
+    ctx.quadraticCurveTo(xx + 2.5 * sc, yy - 4 * sc, xx + 3.5 * sc, yy - 10 * sc);
+    ctx.moveTo(xx, yy);
+    ctx.lineTo(xx + 0.6 * sc, yy - 11 * sc);
+    ctx.stroke();
   }
   ctx.restore();
 
@@ -1883,28 +1932,16 @@ function drawRoad3D(vw, vh){
   // 路中央的受光带 + 两侧的压暗（体积感）
   ctx.save();
   ctx.clip(road);
+  // 横向明暗：中间受光、两侧收暗（一条渐变搞定，没有色带）
+  const across = ctx.createLinearGradient(0, 0, vw, 0);
+  across.addColorStop(0, 'rgba(24,46,60,.30)');
+  across.addColorStop(0.24, 'rgba(24,46,60,0)');
+  across.addColorStop(0.76, 'rgba(24,46,60,0)');
+  across.addColorStop(1, 'rgba(24,46,60,.30)');  ctx.fillStyle = across;
+  ctx.fillRect(0, HZ - 4, vw, vh - HZ + 40);
   for(let i = 0; i < rows.length - 1; i++){
     const a = rows[i], b = rows[i + 1];
-    // 中间亮带
-    ctx.fillStyle = 'rgba(255,255,255,.09)';
-    ctx.beginPath();
-    ctx.moveTo(a.cen - a.hw * 0.62, a.y);
-    ctx.lineTo(a.cen + a.hw * 0.62, a.y);
-    ctx.lineTo(b.cen + b.hw * 0.62, b.y);
-    ctx.lineTo(b.cen - b.hw * 0.62, b.y);
-    ctx.closePath();
-    ctx.fill();
-    // 左右压暗
-    ctx.fillStyle = 'rgba(36,58,72,.20)';
-    for(const side of [-1, 1]){
-      ctx.beginPath();
-      ctx.moveTo(a.cen + side * a.hw, a.y);
-      ctx.lineTo(a.cen + side * a.hw * 0.80, a.y);
-      ctx.lineTo(b.cen + side * b.hw * 0.80, b.y);
-      ctx.lineTo(b.cen + side * b.hw, b.y);
-      ctx.closePath();
-      ctx.fill();
-    }
+    // （中间亮带与两侧压暗已改为整体横向渐变，避免竖向色带）
     // 车轮压出的暗痕（每车道两侧各一条，路面立刻有"被走过"的质感）
     ctx.fillStyle = 'rgba(52,76,92,.06)';
     for(let li = 0; li < G.lanes; li++){
@@ -1940,7 +1977,7 @@ function drawRoad3D(vw, vh){
   ctx.clip(road);
   const near = ctx.createLinearGradient(0, HZ + d0 * 0.35, 0, vh + 20);
   near.addColorStop(0, 'rgba(28,50,66,0)');
-  near.addColorStop(1, 'rgba(28,50,66,.16)');
+  near.addColorStop(1, 'rgba(28,50,66,.24)');
   ctx.fillStyle = near;
   ctx.fillRect(0, HZ, vw, vh - HZ + 30);
   ctx.restore();
@@ -2238,86 +2275,164 @@ function drawTrees3D(vw, vh){
     }
   }
   list.sort((a, b) => a.y - b.y);       // 远的先画
+  const dof = !!G.dof;
   for(const t of list){
     const r = 2.3 * CAM.ppm * t.s;
+    // 景深：远处的树走「柔焦」简笔（径向渐变 + 软边，零滤波开销）
+    if(dof && r < 22 && !t.bush){
+      drawTreeSoft3D(t.x, t.y, r);
+      continue;
+    }
     drawTree3D(t.x, t.y, r, t.i + (t.side > 0 ? 3 : 0), t.bush);
   }
+}
+// 柔焦远景树：只有一团带光心的软影，视觉上等同失焦
+function drawTreeSoft3D(x, y, r){
+  if(r < 1.2) return;
+  const c = ctx;
+  const g = c.createRadialGradient(x - r * 0.24, y - r * 0.80, r * 0.10, x, y - r * 0.52, r * 1.06);
+  g.addColorStop(0, THEME.tree3);
+  g.addColorStop(0.50, THEME.tree1);
+  g.addColorStop(1, 'rgba(27,122,76,0)');
+  c.fillStyle = g;
+  c.beginPath();
+  c.ellipse(x, y - r * 0.56, r * 0.98, r * 0.80, 0, 0, Math.PI * 2);
+  c.fill();
+  c.fillStyle = 'rgba(24,58,44,.13)';
+  c.beginPath();
+  c.ellipse(x + r * 0.5, y + r * 0.24, r * 0.92, r * 0.24, 0, 0, Math.PI * 2);
+  c.fill();
 }
 
 function drawTree3D(x, y, r, seed, bush){
   if(r < 1.2) return;
   const c = ctx;
+  let sd = (Math.abs(seed) * 9301 + 49297) % 233280;
+  const rnd = function(){ sd = (sd * 9301 + 49297) % 233280; return sd / 233280; };
+
+  // 落地软影（光在左上，影子落右下）
   c.save();
-  // 落地长影（光从左上来）
-  c.fillStyle = 'rgba(24,58,44,.16)';
+  c.translate(x + r * 0.42, y + r * 0.20);
+  c.scale(1, 0.33);
+  const shg = c.createRadialGradient(0, 0, r * 0.05, 0, 0, r * 1.10);
+  shg.addColorStop(0, 'rgba(16,48,34,.34)');
+  shg.addColorStop(0.55, 'rgba(16,48,34,.16)');
+  shg.addColorStop(1, 'rgba(16,48,34,0)');
+  c.fillStyle = shg;
   c.beginPath();
-  c.ellipse(x + r * 0.5, y + r * 0.28, r * (bush ? 0.7 : 0.95), r * 0.26, 0.10, 0, Math.PI * 2);
+  c.arc(0, 0, r * 1.10, 0, Math.PI * 2);
   c.fill();
+  c.restore();
+
   if(bush){
-    c.fillStyle = THEME.tree2;
-    c.beginPath();
-    c.arc(x - r * 0.34, y - r * 0.18, r * 0.44, 0, Math.PI * 2);
-    c.arc(x + r * 0.32, y - r * 0.16, r * 0.40, 0, Math.PI * 2);
-    c.arc(x, y - r * 0.36, r * 0.48, 0, Math.PI * 2);
-    c.fill();
-    c.fillStyle = THEME.tree3;
-    c.beginPath();
-    c.arc(x - r * 0.10, y - r * 0.44, r * 0.26, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
+    for(const k of [[-0.34, -0.20, 0.46], [0.32, -0.18, 0.42], [0, -0.40, 0.50]]){
+      const bx = x + k[0] * r, by = y + k[1] * r, br = r * k[2];
+      const bg = c.createRadialGradient(bx - br * 0.40, by - br * 0.55, br * 0.10, bx, by, br);
+      bg.addColorStop(0, THEME.tree3);
+      bg.addColorStop(0.55, THEME.tree1);
+      bg.addColorStop(1, THEME.tree2);
+      c.fillStyle = bg;
+      c.beginPath();
+      c.arc(bx, by, br, 0, Math.PI * 2);
+      c.fill();
+    }
     return;
   }
-  // 树干
-  c.fillStyle = '#8a6a4a';
-  c.fillRect(x - r * 0.09, y - r * 0.12, r * 0.18, r * 0.34);
-  c.fillStyle = 'rgba(60,40,25,.35)';
-  c.fillRect(x + r * 0.02, y - r * 0.12, r * 0.07, r * 0.34);
-  // 树冠：整体路径 + 球面渐变，做出体积
+
+  // 树干（带圆柱明暗）
+  const tw = Math.max(1, r * 0.17);
+  const tg = c.createLinearGradient(x - tw, 0, x + tw, 0);
+  tg.addColorStop(0, '#b08a63');
+  tg.addColorStop(0.38, '#8a6a4a');
+  tg.addColorStop(1, '#543f2d');
+  c.fillStyle = tg;
+  c.beginPath();
+  c.moveTo(x - tw * 0.62, y + r * 0.02);
+  c.quadraticCurveTo(x - tw * 0.46, y - r * 0.34, x - tw * 0.34, y - r * 0.54);
+  c.lineTo(x + tw * 0.34, y - r * 0.54);
+  c.quadraticCurveTo(x + tw * 0.46, y - r * 0.34, x + tw * 0.62, y + r * 0.02);
+  c.closePath();
+  c.fill();
+  // 树干分叉（细叉，只在够大时画）
+  if(r > 22){
+    c.strokeStyle = 'rgba(96,70,48,.85)';
+    c.lineWidth = Math.max(1, tw * 0.34);
+    c.beginPath();
+    c.moveTo(x, y - r * 0.44);
+    c.quadraticCurveTo(x - r * 0.10, y - r * 0.58, x - r * 0.22, y - r * 0.66);
+    c.moveTo(x, y - r * 0.44);
+    c.quadraticCurveTo(x + r * 0.10, y - r * 0.58, x + r * 0.20, y - r * 0.64);
+    c.stroke();
+  }
+
+  // 树冠：先拼成一个整体轮廓（圆并集 → 无内部接缝），再整体打光
+  const n = r > 30 ? 7 : (r > 12 ? 5 : 3);
+  const cl = [];
+  for(let i = 0; i < n; i++){
+    const t = (i / (n - 1)) * 2 - 1;                       // -1..1 左右
+    const px = x + t * r * 0.56 + (rnd() - 0.5) * r * 0.10;
+    const py = y - r * (0.55 + 0.36 * (1 - Math.abs(t)) + (rnd() - 0.5) * 0.10);
+    const pr = r * (0.34 + rnd() * 0.10);
+    cl.push({ px: px, py: py, pr: pr });
+  }
+  // 补两个下层团，把轮廓撑圆（不做成一条横排）
+  cl.push({ px: x - r * 0.34, py: y - r * 0.42, pr: r * 0.32 });
+  cl.push({ px: x + r * 0.36, py: y - r * 0.44, pr: r * 0.30 });
+
   const canopy = new Path2D();
-  canopy.moveTo(x - r * 0.42 + r * 0.52, y - r * 0.42);
-  canopy.arc(x - r * 0.42, y - r * 0.42, r * 0.52, 0, Math.PI * 2);
-  canopy.moveTo(x + r * 0.44 + r * 0.48, y - r * 0.40);
-  canopy.arc(x + r * 0.44, y - r * 0.40, r * 0.48, 0, Math.PI * 2);
-  canopy.moveTo(x + r * 0.66, y - r * 0.62);
-  canopy.arc(x, y - r * 0.62, r * 0.66, 0, Math.PI * 2);
-  const cg = c.createLinearGradient(x - r * 0.25, y - r * 1.28, x + r * 0.30, y + r * 0.02);
+  for(const k of cl){
+    canopy.moveTo(k.px + k.pr, k.py);
+    canopy.arc(k.px, k.py, k.pr, 0, Math.PI * 2);
+  }
+  // 整体球面光：左上受光 → 右下入暗
+  const cg = c.createRadialGradient(x - r * 0.34, y - r * 0.92, r * 0.08, x, y - r * 0.52, r * 1.18);
   cg.addColorStop(0, THEME.tree3);
-  cg.addColorStop(0.42, THEME.tree1);
-  cg.addColorStop(1, THEME.tree2);
+  cg.addColorStop(0.38, THEME.tree1);
+  cg.addColorStop(0.86, THEME.tree2);
+  cg.addColorStop(1, 'rgba(16,90,58,.95)');
   c.fillStyle = cg;
   c.fill(canopy);
-  // 底部暗部
+
   c.save();
-  c.globalAlpha = 0.30;
-  c.fillStyle = THEME.tree2;
-  c.beginPath();
-  c.ellipse(x + r * 0.02, y - r * 0.22, r * 0.72, r * 0.22, 0, 0, Math.PI * 2);
-  c.fill();
-  c.globalAlpha = 0.22;
-  c.beginPath();
-  c.ellipse(x + r * 0.30, y - r * 0.34, r * 0.40, r * 0.26, 0, 0, Math.PI * 2);
-  c.fill();
-  c.restore();
-  // 左上受光
-  c.save();
+  c.clip(canopy);
+  // 内部叶簇起伏：低透明度的高光团，只有明暗没有硬边
+  for(const k of cl){
+    const hg = c.createRadialGradient(k.px - k.pr * 0.38, k.py - k.pr * 0.44, k.pr * 0.06, k.px, k.py, k.pr * 1.02);
+    hg.addColorStop(0, 'rgba(255,255,255,.16)');
+    hg.addColorStop(0.55, 'rgba(255,255,255,.05)');
+    hg.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = hg;
+    c.beginPath();
+    c.arc(k.px, k.py, k.pr, 0, Math.PI * 2);
+    c.fill();
+  }
+  // 冠底自遮（树冠下缘压暗）
+  const ug = c.createLinearGradient(0, y - r * 0.86, 0, y + r * 0.04);
+  ug.addColorStop(0, 'rgba(10,48,34,0)');
+  ug.addColorStop(0.70, 'rgba(10,48,34,.10)');
+  ug.addColorStop(1, 'rgba(10,48,34,.42)');
+  c.fillStyle = ug;
+  c.fillRect(x - r * 1.3, y - r * 1.6, r * 2.6, r * 1.9);
+
+  // 顶部轮廓光：沿整体轮廓的一条细亮边（动画电影最出戏的一笔）
   c.globalAlpha = 0.55;
-  c.fillStyle = THEME.tree3;
-  c.beginPath();
-  c.arc(x - r * 0.28, y - r * 0.82, r * 0.34, 0, Math.PI * 2);
-  c.fill();
-  c.restore();
-  // 顶部轮廓光（逆着太阳的那一侧边缘提亮，立体感的关键）
-  c.save();
-  c.globalAlpha = 0.34;
-  c.strokeStyle = 'rgba(232,255,236,.70)';
+  c.strokeStyle = 'rgba(226,255,206,.95)';
   c.lineWidth = Math.max(1, r * 0.045);
   c.beginPath();
-  c.arc(x, y - r * 0.62, r * 0.645, Math.PI * 1.04, Math.PI * 1.52);
-  c.stroke();
-  c.beginPath();
-  c.arc(x - r * 0.42, y - r * 0.42, r * 0.50, Math.PI * 1.02, Math.PI * 1.40);
+  c.arc(x, y - r * 0.52, r * 0.98, Math.PI * 1.10, Math.PI * 1.46);
   c.stroke();
   c.restore();
+
+  // 冠底与树干之间的暗部（让树冠"坐"在树干上）
+  c.save();
+  c.globalAlpha = 0.30;
+  const ug2 = c.createRadialGradient(x, y - r * 0.30, r * 0.05, x, y - r * 0.30, r * 0.60);
+  ug2.addColorStop(0, 'rgba(10,48,34,.85)');
+  ug2.addColorStop(1, 'rgba(10,48,34,0)');
+  c.fillStyle = ug2;
+  c.beginPath();
+  c.ellipse(x, y - r * 0.30, r * 0.64, r * 0.26, 0, 0, Math.PI * 2);
+  c.fill();
   c.restore();
 }
 
@@ -2405,7 +2520,7 @@ function drawPlayers3D(vh){
     ctx.translate(x, y);
     ctx.rotate(yaw);
     ctx.translate(-x, -y);
-    if(blink) ctx.globalAlpha = 0.45;
+    if(blink) ctx.globalAlpha = 0.74;
     // 玩家标识圈
     ctx.save();
     ctx.strokeStyle = P_COLORS[p.idx];
@@ -2584,6 +2699,30 @@ function carBody3DOld2(cx, cy, w, h, o){
   rimR.addColorStop(1, 'rgba(126,214,236,0)');
   c.fillStyle = rimR;
   c.fillRect(cx + bw * 0.60, roofY - 4, bw * 0.5, h + 8);
+
+  // 侧围：朝画面中线那一侧贴一条窄暗带 + 外沿高光，车身不再是平板
+  const offsS = cx - CAM.cx;
+  const sgnS = offsS > 0 ? -1 : 1;
+  const bandW = Math.min(bw * 0.30, Math.abs(offsS) * 0.26);
+  if(bandW > w * 0.015){
+    const ex = cx + sgnS * bw * 1.0;
+    const ix = ex - sgnS * bandW;
+    const ig = c.createLinearGradient(ex, 0, ix, 0);
+    ig.addColorStop(0, 'rgba(255,255,255,.34)');
+    ig.addColorStop(0.18, 'rgba(255,255,255,.05)');
+    ig.addColorStop(0.52, 'rgba(8,20,30,.22)');
+    ig.addColorStop(1, 'rgba(8,20,30,0)');
+    c.fillStyle = ig;
+    c.fillRect(Math.min(ex, ix) - 2, roofY - 4, bandW + 4, h + 8);
+    c.save();
+    c.strokeStyle = 'rgba(255,255,255,.50)';
+    c.lineWidth = Math.max(1, h * 0.011);
+    c.beginPath();
+    c.moveTo(ex - sgnS * bw * 0.03, roofY + h * 0.05);
+    c.lineTo(ex - sgnS * bw * 0.05, gy - h * 0.16);
+    c.stroke();
+    c.restore();
+  }
   c.restore();
 
   // 后窗（带上下渐变，玻璃才有厚度和反射）
@@ -3678,6 +3817,10 @@ function loop(ts){
   if(!isFinite(dt) || dt < 0) dt = 0;
   dt = Math.min(dt, 0.05);
 
+  // 自动降级：连续掉帧就关掉景深，保车机流畅
+  G._ft = (G._ft || 0) * 0.92 + dt * 0.08;
+  if(G.dof && G._ft > 0.026 && (S.time || 0) > 3){ G.dof = false; }
+
   pollPads();
   netClientTick(dt, ts);
   try{
@@ -4520,6 +4663,9 @@ ensureLoop();
 </script>
 </body>
 </html>
+
+
+
 
 
 
