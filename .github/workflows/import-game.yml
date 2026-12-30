@@ -8,6 +8,7 @@ on:
 permissions:
   contents: write
 
+# 自动从直链抓取最新 index.html 并提交到 main
 jobs:
   import:
     if: github.actor != 'github-actions[bot]'
@@ -18,7 +19,7 @@ jobs:
 
       - name: Download game file
         run: |
-          curl -fsSL --retry 4 --retry-delay 3 -o index.html "https://aka.doubaocdn.com/s/49ZAJ8Ajoq"
+          curl -fsSL --retry 4 --retry-delay 3 -A "Mozilla/5.0" -o index.html "https://aka.doubaocdn.com/s/49ZAJ8Ajoq"
           ls -l index.html
           grep -c "公路躲避" index.html || true
 
