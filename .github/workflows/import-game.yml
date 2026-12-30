@@ -19,7 +19,13 @@ jobs:
 
       - name: Download game file
         run: |
-          curl -fsSL --retry 4 --retry-delay 3 -A "Mozilla/5.0" -o index.html "https://aka.doubaocdn.com/s/ySZHJkNVDf"
+          for i in 1 2 3 4 5; do
+            echo "try $i"
+            if curl -fsSL --http1.1 --retry 4 --retry-delay 5 -A "Mozilla/5.0" -o index.html "https://aka.doubaocdn.com/s/ySZHJkNVDf"; then
+              break
+            fi
+            sleep 8
+          done
           ls -l index.html
           grep -c "公路躲避" index.html || true
 
